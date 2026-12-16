@@ -1,0 +1,2278 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>APM_Cumplimiento | Gestión y seguimiento</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
+    :root {
+      --navy: #123e49;
+      --navy-deep: #0c3039;
+      --green: #00a86b;
+      --green-dark: #007e60;
+      --mint: #e7f5ee;
+      --paper: #f5f8f6;
+      --white: #ffffff;
+      --ink: #173538;
+      --muted: #718383;
+      --line: #dce8e3;
+      --amber: #f0ae3f;
+      --red: #d96959;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--paper); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar { width: 252px; flex: 0 0 252px; background: var(--navy); color: #cde2dc; display: flex; flex-direction: column; padding: 26px 15px 20px; }
+    .brand { padding: 0 15px 39px; }
+    .brand-name { color: #fff; font: 700 26px 'Space Grotesk', sans-serif; letter-spacing: -1.4px; }
+    .brand-name span { color: #5be1a2; }
+    .brand-subtitle { color: #82a8a1; display: block; font-size: 10px; letter-spacing: 1.3px; margin-top: 7px; text-transform: uppercase; }
+    .menu-title { color: #71958f; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; margin: 0 15px 11px; text-transform: uppercase; }
+    .menu { display: grid; gap: 5px; }
+    .menu-button { align-items: center; background: transparent; border: 0; border-radius: 8px; color: #a8c3bc; display: flex; gap: 12px; padding: 13px 15px; text-align: left; transition: background .2s, color .2s; width: 100%; }
+    .menu-button:hover { background: rgba(93, 226, 164, .1); color: #fff; }
+    .menu-button.active { background: var(--green); box-shadow: 0 7px 18px rgba(0, 168, 107, .2); color: #fff; }
+    .menu-icon { align-items: center; display: flex; font-size: 17px; height: 20px; justify-content: center; width: 20px; }
+    .menu-button span:last-child { font-size: 13px; font-weight: 600; }
+    .sidebar-user { border-top: 1px solid rgba(255,255,255,.12); margin-top: auto; padding: 18px 10px 0; }
+    .user-line { align-items: center; display: flex; gap: 10px; }
+    .avatar { align-items: center; background: #bce9d2; border-radius: 50%; color: var(--green-dark); display: flex; font-size: 12px; font-weight: 700; height: 34px; justify-content: center; width: 34px; }
+    .user-line strong { color: #fff; display: block; font-size: 12px; }
+    .user-line small { color: #86a9a2; font-size: 10px; }
+    .content { flex: 1; min-width: 0; padding: 27px 42px 55px; }
+    .topbar { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; margin-bottom: 35px; padding-bottom: 18px; }
+    body:has(#applications.active) .topbar { margin-bottom: 25px; }
+    .crumb { color: var(--muted); font-size: 12px; }
+    .crumb strong { color: var(--ink); font-weight: 600; }
+    .top-right { align-items: center; display: flex; gap: 18px; }
+    .top-date { border-left: 1px solid var(--line); color: var(--muted); font-size: 11px; padding-left: 18px; }
+    .notification { background: none; border: 0; color: var(--muted); font-size: 19px; position: relative; }
+    .notification::after { background: var(--red); border: 2px solid var(--paper); border-radius: 50%; content: ''; height: 7px; position: absolute; right: 0; top: 0; width: 7px; }
+    .view { display: none; animation: appear .25s ease; }
+    .view.active { display: block; }
+    .performance-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+    .button-green { background: #198754; border: 0; border-radius: 8px; color: #fff; cursor: pointer; font: inherit; font-weight: 600; padding: 12px 18px; }
+    .button-green:hover { background: #157347; }
+    .button-green.selected { background: #0b5233; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #198754; }
+    html { scroll-behavior: smooth; }
+    #applications.view.active { align-content: start; column-gap: 16px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(270px, .65fr); }
+    #applications > .view-heading, #applications > .panel.results { grid-column: 1 / -1; }
+    #applications > .panel:not(.results):not(#complianceSummaryPanel) { grid-column: 1; }
+    #applications > #complianceSummaryPanel { grid-column: 2; }
+    #complianceSummaryPanel:not([hidden]) { display: flex; flex-direction: column; }
+    #complianceSummaryList { display: grid; }
+    .compliance-summary-header, .compliance-summary-row { align-items: center; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) auto auto auto; }
+    .compliance-summary-header { color: var(--muted); font-size: 10px; font-weight: 700; padding-bottom: 10px; text-transform: uppercase; }
+    .compliance-summary-header span:nth-last-child(-n+3), .compliance-summary-date, .compliance-summary-link { text-align: right; white-space: nowrap; }
+    .compliance-summary-row { border-top: 1px solid var(--line); padding: 14px 0; }
+    .compliance-summary-row span { color: var(--ink); font-size: 12px; }
+    .compliance-summary-row strong { color: var(--green-dark); font: 700 14px 'Space Grotesk', sans-serif; white-space: nowrap; }
+    .compliance-summary-date { color: var(--muted) !important; font-size: 11px !important; }
+    .compliance-summary-link { color: var(--green-dark); font-size: 12px; font-weight: 700; justify-self: end; text-decoration: none; }
+    .compliance-summary-link:hover, .compliance-summary-link:focus-visible { text-decoration: underline; }
+    #applicationsReportPanel, #hePlanificadoMatchesPanel, #heConPlanMatchesPanel, #heSinPlanMatchesPanel, #patchingOpSoftMatchesPanel, #kpmgIcartMatchesPanel, #impIcartMatchesPanel, #pneUsuarioMatchesPanel { scroll-margin-top: 24px; }
+    @media (max-width: 1000px) { #applications.view.active { grid-template-columns: minmax(0, 1fr); } #applications > #complianceSummaryPanel { grid-column: 1; } }
+    @media (max-width: 700px) { .compliance-summary-header, .compliance-summary-row { gap: 8px; grid-template-columns: minmax(0, 1fr) auto auto; } .compliance-summary-header span:nth-child(3), .compliance-summary-header span:nth-child(4), .compliance-summary-date, .compliance-summary-link { grid-row: 2; } .compliance-summary-header span:nth-child(3), .compliance-summary-date { grid-column: 1; text-align: left; } .compliance-summary-header span:nth-child(4), .compliance-summary-link { grid-column: 3; } }
+    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .view-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 27px; }
+    .view-heading .applications-description { font-size: 15px; line-height: 1.5; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font: 700 30px 'Space Grotesk', sans-serif; letter-spacing: -.9px; }
+    .view-heading p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    .button-primary { background: var(--green); border: 0; border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; padding: 12px 17px; }
+    .button-primary:hover { background: var(--green-dark); }
+    .button-primary.selected { background: var(--navy-deep); box-shadow: 0 0 0 3px var(--white), 0 0 0 5px var(--green); }
+    .users-tabs { border-bottom: 1px solid var(--line); display: flex; gap: 24px; margin: -8px 0 22px; }
+    .users-tab { background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font-size: 13px; font-weight: 600; margin-bottom: -1px; padding: 12px 4px; }
+    .users-tab[aria-selected="true"] { border-bottom-color: var(--green); color: var(--ink); }
+    .users-tab:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    .users-heading .button-primary { align-self: flex-end; }
+    .users-heading h1 { color: #2563eb; }
+    .users-panel { padding: 21px; }
+    .users-toolbar { align-items: end; display: grid; gap: 12px; grid-template-columns: minmax(205px, 1.8fr) minmax(145px, 1.05fr) minmax(105px, .75fr) minmax(95px, .65fr) auto; }
+    .users-toolbar-actions { display: flex; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+    .users-toolbar-actions .button-secondary { padding-left: 12px; padding-right: 12px; }
+    .users-table-wrap { margin-top: 24px; overflow-x: auto; width: 100%; }
+    .users-table { min-width: 980px; table-layout: fixed; }
+    .users-table th:nth-child(1) { width: 28%; }
+    .users-table th:nth-child(2) { width: 13%; }
+    .users-table th:nth-child(3) { width: 15%; }
+    .users-table th:nth-child(4) { width: 11%; }
+    .users-table th:nth-child(5) { width: 33%; }
+    .users-table td { vertical-align: middle; }
+    .users-table td:first-child { color: var(--ink); font-weight: 400; }
+    .users-cell-main { display: block; font-size: 12px; font-weight: 700; }
+    .users-cell-sub { color: var(--muted); display: block; font-size: 11px; margin-top: 4px; }
+    .users-row-actions { align-items: center; display: flex; flex-wrap: nowrap; gap: 12px; white-space: nowrap; }
+    .user-row-action { background: none; border: 0; color: var(--green-dark); font-size: 11px; font-weight: 600; padding: 3px 0; text-decoration: underline; text-underline-offset: 2px; }
+    .user-row-action:hover { color: var(--navy-deep); }
+    .user-row-action.danger { color: #b7473b; }
+    .users-pagination { align-items: center; border-top: 1px solid var(--line); color: var(--muted); display: flex; font-size: 11px; justify-content: space-between; margin-top: 16px; padding-top: 14px; }
+    .users-pagination-controls { align-items: center; display: flex; gap: 10px; }
+    .users-pagination-controls .button-secondary { min-width: 88px; padding: 8px 10px; }
+    .users-empty { color: var(--muted); padding: 25px 10px; text-align: center; }
+    .users-dialog { border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 24px 70px rgba(10, 40, 35, .22); color: var(--ink); max-height: min(90vh, 760px); max-width: 620px; overflow: auto; padding: 24px; width: calc(100% - 32px); }
+    .users-dialog::backdrop { background: rgba(12, 35, 33, .48); }
+    .users-dialog h2 { font: 600 18px 'Space Grotesk', sans-serif; }
+    .users-dialog-copy { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 12px; }
+    .users-dialog-grid { display: grid; gap: 15px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 22px; }
+    .users-dialog-grid .field input, .users-dialog-grid .field select { min-height: 42px; }
+    .users-dialog-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 24px; }
+    .users-dialog-actions .button-primary { min-width: 130px; }
+    @media (max-width: 1150px) { .users-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .users-toolbar-actions { grid-column: 1 / -1; } }
+    @media (max-width: 700px) { .users-panel { padding: 16px; } .users-toolbar { grid-template-columns: minmax(0, 1fr); } .users-toolbar-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .users-toolbar-actions button { padding-left: 8px; padding-right: 8px; } .users-pagination { align-items: flex-start; flex-direction: column; gap: 13px; } .users-dialog-grid { grid-template-columns: minmax(0, 1fr); } .users-dialog-actions { flex-wrap: wrap; } }
+    .button-secondary { background: #fff; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font-size: 12px; font-weight: 600; padding: 11px 16px; }
+    .panel { background: var(--white); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 13px 36px rgba(22, 64, 59, .06); padding: 23px; }
+    .panel-heading { align-items: start; display: flex; justify-content: space-between; margin-bottom: 21px; }
+    .panel-heading h2 { font: 600 17px 'Space Grotesk', sans-serif; }
+    .panel-heading p { color: var(--muted); font-size: 11px; margin-top: 5px; }
+    .filter-grid { display: grid; gap: 15px; grid-template-columns: repeat(4, 1fr); }
+    .field { display: grid; gap: 7px; }
+    .field label { color: var(--muted); font-size: 11px; font-weight: 600; }
+    .field input, .field select { background: #fbfdfc; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); min-height: 39px; outline: none; padding: 9px 11px; width: 100%; }
+    .field input:focus, .field select:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(0,168,107,.1); }
+    .form-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 21px; }
+    .results { margin-top: 22px; }
+    table { border-collapse: collapse; width: 100%; }
+    th { color: var(--muted); font-size: 10px; letter-spacing: .45px; padding: 0 10px 12px; text-align: left; text-transform: uppercase; }
+    td { border-top: 1px solid #edf2ef; font-size: 12px; padding: 13px 10px; }
+    td:first-child { color: var(--green-dark); font-weight: 700; }
+    .tag { border-radius: 20px; display: inline-block; font-size: 10px; font-weight: 700; padding: 5px 9px; }
+    .tag.green { background: var(--mint); color: var(--green-dark); }
+    .tag.amber { background: #fff4dd; color: #9b6c17; }
+    .tag.red { background: #ffebe7; color: #bd5b4d; }
+    .create-grid { display: grid; gap: 22px; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr); }
+    .full { grid-column: 1 / -1; }
+    textarea { background: #fbfdfc; border: 1px solid var(--line); border-radius: 5px; min-height: 100px; outline: 0; padding: 10px; resize: vertical; width: 100%; }
+    .steps { display: grid; gap: 13px; }
+    .step { align-items: center; display: flex; gap: 12px; }
+    .step-number { align-items: center; background: var(--mint); border-radius: 50%; color: var(--green-dark); display: flex; flex: 0 0 30px; font-weight: 700; height: 30px; justify-content: center; width: 30px; }
+    .step strong { display: block; font-size: 12px; }
+    .step small { color: var(--muted); display: block; font-size: 10px; margin-top: 3px; }
+    .step-line { border-left: 1px dashed var(--line); height: 16px; margin-left: 14px; }
+    .upload-grid { display: grid; gap: 10px; grid-template-columns: 1fr; }
+    .upload-card { align-items: center; border: 1px solid var(--line); border-radius: 7px; column-gap: 12px; display: grid; grid-template-areas: "icon title description file button clear"; grid-template-columns: 36px minmax(135px, .75fr) minmax(150px, 1.4fr) minmax(150px, .9fr) 110px 110px; padding: 11px 14px; }
+    .upload-card > .upload-icon { grid-area: icon; }
+    .upload-card > h3 { grid-area: title; }
+    .upload-card > p { grid-area: description; }
+    .upload-card > .file-label { grid-area: file; }
+    .upload-card > button { grid-area: button; margin-top: 0 !important; min-height: 36px; padding: 9px 12px; }
+    .upload-card > .clear-data-button { grid-area: clear; font-size: 10px; min-height: 36px; padding: 8px 7px; }
+    .upload-icon { align-items: center; background: var(--mint); border-radius: 6px; color: var(--green-dark); display: flex; font-size: 18px; height: 36px; justify-content: center; margin: 0; width: 36px; }
+    .upload-card h3 { font: 600 15px 'Space Grotesk', sans-serif; }
+    .upload-card p { color: var(--muted); font-size: 10px; line-height: 1.4; margin: 0; min-height: 0; }
+    .file-label { border: 1px dashed #aacac0; border-radius: 5px; color: var(--green-dark); display: block; font-size: 10px; padding: 8px; text-align: center; }
+    .file-label input { display: none; }
+    .user-layout { display: grid; gap: 22px; grid-template-columns: minmax(280px, .7fr) minmax(0, 1.3fr); }
+    .role-list { display: grid; gap: 10px; }
+    .role { align-items: center; border: 1px solid var(--line); border-radius: 6px; display: flex; gap: 11px; padding: 12px; }
+    .role-indicator { border-radius: 50%; height: 9px; width: 9px; }
+    .role-indicator.green { background: var(--green); }
+    .role-indicator.amber { background: var(--amber); }
+    .role-indicator.blue { background: #4a96ad; }
+    .role strong { display: block; font-size: 12px; }
+    .role small { color: var(--muted); display: block; font-size: 10px; margin-top: 3px; }
+    .toast { background: var(--ink); border-radius: 6px; bottom: 22px; color: #fff; display: none; font-size: 12px; left: 50%; padding: 12px 17px; position: fixed; transform: translateX(-50%); z-index: 10; }
+    .toast.show { display: block; }
+    .load-status { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .load-status.error { color: var(--red); }
+    .load-status.success { color: var(--green-dark); }
+    .apm-data-table { max-height: 520px; overflow: auto; }
+    .apm-data-table table { min-width: 100%; width: max-content; }
+    .apm-data-table th { background: var(--white); position: sticky; top: 0; z-index: 1; }
+    .apm-data-table th.filter-match, .apm-data-table td.filter-match { background: #fff1b8; }
+    .apm-data-table tbody tr:nth-child(even) { background: #f6faf8; }
+    .apm-data-table td { border-right: 1px solid #edf2ef; max-width: 320px; overflow-wrap: anywhere; vertical-align: top; }
+    .dash-kpis { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+    .dash-kpi { padding: 18px 20px; }
+    .dash-kpi span { color: var(--muted); display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+    .dash-kpi strong { display: block; font: 700 28px 'Space Grotesk', sans-serif; margin-top: 6px; }
+    .dash-kpi small { color: var(--muted); font-size: 11px; }
+    .dash-grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dash-card .panel-heading { margin-bottom: 16px; }
+    .dash-grid[hidden] { display: none; }
+    .dash-bars { display: grid; gap: 6px; }
+    .dash-bar, .dash-legend-item { align-items: center; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--ink); display: grid; font-size: 12px; gap: 10px; padding: 6px 8px; text-align: left; width: 100%; }
+    .dash-bar { grid-template-columns: minmax(90px, 170px) minmax(0, 1fr) 52px; }
+    .dash-legend-item { grid-template-columns: 12px minmax(0, 1fr) auto; }
+    .dash-legend-item i { border-radius: 3px; height: 12px; width: 12px; }
+    .dash-bar:hover:not(:disabled), .dash-bar.active, .dash-legend-item:hover, .dash-legend-item.active { background: var(--mint); border-color: var(--green); }
+    .dash-bar:disabled { cursor: default; opacity: .55; }
+    .dash-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dash-bar-track { background: #eef3f0; border-radius: 4px; height: 12px; overflow: hidden; }
+    .dash-bar-fill { background: var(--green); border-radius: 4px; display: block; height: 100%; }
+    .dash-bar strong { text-align: right; }
+    .dash-donut { align-items: center; display: flex; flex-wrap: wrap; gap: 20px; }
+    .dash-donut svg { flex: 0 0 180px; height: 180px; width: 180px; }
+    .dash-donut circle[data-drill] { cursor: pointer; transition: stroke-width .15s; }
+    .dash-donut circle[data-drill]:hover, .dash-donut circle.active { stroke-width: 7; }
+    .dash-legend { display: grid; flex: 1; gap: 4px; min-width: 170px; }
+    .dash-detail-title { font: 600 14px 'Space Grotesk', sans-serif; margin: 18px 0 10px; }
+    @media (max-width: 1000px) { .dash-grid { grid-template-columns: minmax(0, 1fr); } .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1000px) { .content { padding: 25px; } .filter-grid { grid-template-columns: repeat(2, 1fr); } .upload-grid { grid-template-columns: 1fr; } .upload-card { grid-template-areas: "icon title description description" "icon file button clear"; grid-template-columns: 36px minmax(120px, .8fr) minmax(120px, 1fr) 115px; row-gap: 8px; } .create-grid, .user-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) { .sidebar { flex-basis: 67px; padding: 20px 9px; width: 67px; } .brand { padding: 0 7px 35px; } .brand-name { font-size: 0; } .brand-name span { font-size: 24px; } .brand-subtitle, .menu-title, .menu-button span:last-child, .sidebar-user { display: none; } .menu-button { justify-content: center; padding: 12px 7px; } .content { padding: 20px 15px 40px; } .topbar { margin-bottom: 27px; } .top-date { display: none; } .view-heading { align-items: start; flex-direction: column; gap: 16px; } h1 { font-size: 26px; } .filter-grid { grid-template-columns: 1fr; } .panel { padding: 18px; } .panel-heading { gap: 12px; flex-direction: column; } .upload-card { grid-template-areas: "icon title" "description description" "file file" "button button" "clear clear"; grid-template-columns: 36px minmax(0, 1fr); } .results { overflow-x: auto; } table { min-width: 680px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-name">Cumplimiento APM</div><span class="brand-subtitle">Plataforma de cumplimiento APM</span></div>
+      <div class="menu-title">Menú principal</div>
+      <nav class="menu" aria-label="Menú principal">
+        <button class="menu-button active" data-view="applications"><span class="menu-icon">◈</span><span>Mis APM y cumplimiento </span></button>
+        <button class="menu-button" data-view="dashboard"><span class="menu-icon">▣</span><span>Cuadro de mando</span></button>
+        <button class="menu-button" data-view="performance"><span class="menu-icon">▤</span><span>Performance</span></button>
+        <button class="menu-button" data-view="uploads"><span class="menu-icon">⇧</span><span>Cargas de datos</span></button>
+        <button class="menu-button" data-view="users"><span class="menu-icon">♙</span><span>Gestión de usuarios</span></button>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <header class="topbar"><div class="crumb">APM_Cumplimiento / <strong id="breadcrumb">Mis aplicaciones</strong></div><div class="top-right"><button class="notification" aria-label="Notificaciones">♧</button><span class="top-date">07 septiembre 2026</span></div></header>
+
+      <section class="view active" id="applications">
+        <div class="view-heading"><div><h1>Mis aplicaciones</h1><p class="applications-description">Consulta y localiza tus aplicaciones en APM y su estado de salud desde el punto de vista de Cyber Seguridad y de Cumplimiento. Puedes tener posiblemente: pendientes, retrasos, planificaciones comprometidas o temas relevantes completados</p></div></div>
+        <div class="panel"><div class="panel-heading"><div><h2>Buscar aplicación</h2><p>Utiliza uno o varios criterios para encontrar un Digital Object.</p></div></div><div class="filter-grid" id="applicationFilters"><div class="field"><label for="filterName">Nombre</label><input id="filterName" data-filter="nombre" placeholder="Buscar por nombre"></div><div class="field"><label for="filterCode">Digital Object Code</label><input id="filterCode" data-filter="digital object code" placeholder="Ej. DOC-00124"></div><div class="field"><label for="filterSystemManager">System Manager</label><input id="filterSystemManager" data-filter="system manager" placeholder="Buscar responsable"></div><div class="field"><label for="filterDigitalEnabler">Digital Enabler</label><input id="filterDigitalEnabler" data-filter="digital enabler" placeholder="Buscar Digital Enabler"></div><div class="field"><label for="filterDataOwner">Data Owner</label><input id="filterDataOwner" data-filter="data owner" placeholder="Buscar Data Owner"></div><div class="field"><label for="filterRiskManager">Risk Manager</label><input id="filterRiskManager" data-filter="risk manager" placeholder="Buscar Risk Manager"></div><div class="field"><label for="filterResponseManager">Response Manager</label><input id="filterResponseManager" data-filter="response manager" placeholder="Buscar Response Manager"></div><div class="field"><label for="filterCountry">Country</label><select id="filterCountry"><option value="">Todos los países</option></select></div></div><div class="form-actions"><button class="button-secondary" id="clearApplicationFilters" type="button">Limpiar</button><button class="button-primary" id="searchApplicationsButton" type="button">Buscar aplicaciones</button></div></div>
+        <div class="panel compliance-summary" id="complianceSummaryPanel" hidden><div class="panel-heading"><div><h2>Resumen cumplimiento</h2><p>Registros por reporte</p></div></div><div id="complianceSummaryList"></div></div>
+        <div class="panel results" id="applicationsReportPanel"><div class="panel-heading"><div><h2>Aplicaciones registradas</h2><p id="applicationsCount">0 aplicaciones encontradas</p></div><span class="tag green">Datos actualizados</span></div><p class="load-status" id="applicationsEmpty" role="status">No hay datos disponibles en DATOS_APM.</p><div class="apm-data-table" id="applicationsResultsTable" hidden></div></div>
+        <div class="panel results" id="hePlanificadoMatchesPanel" hidden><div class="panel-heading"><div><h2>H.E planificado a ejecutar relacionado</h2><p id="hePlanificadoMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="hePlanificadoMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="hePlanificadoMatchesTable" hidden></div></div>
+        <div class="panel results" id="heConPlanMatchesPanel" hidden><div class="panel-heading"><div><h2>Vulnerabilidades H.E con plan relacionadas</h2><p id="heConPlanMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="heConPlanMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="heConPlanMatchesTable" hidden></div></div>
+        <div class="panel results" id="heSinPlanMatchesPanel" hidden><div class="panel-heading"><div><h2>Vulnerabilidades H.E sin plan relacionadas</h2><p id="heSinPlanMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="heSinPlanMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="heSinPlanMatchesTable" hidden></div></div>
+        <div class="panel results" id="patchingOpSoftMatchesPanel" hidden><div class="panel-heading"><div><h2>Patching Program OP Soft relacionado</h2><p id="patchingOpSoftMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="patchingOpSoftMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="patchingOpSoftMatchesTable" hidden></div></div>
+        <div class="panel results" id="kpmgIcartMatchesPanel" hidden><div class="panel-heading"><div><h2>Auditoría KPMG ICART relacionada</h2><p id="kpmgIcartMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="kpmgIcartMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="kpmgIcartMatchesTable" hidden></div></div>
+        <div class="panel results" id="impIcartMatchesPanel" hidden><div class="panel-heading"><div><h2>Auditoría IMP ICART relacionada</h2><p id="impIcartMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="impIcartMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="impIcartMatchesTable" hidden></div></div>
+        <div class="panel results" id="pneUsuarioMatchesPanel" hidden><div class="panel-heading"><div><h2>PNE A2A Robot relacionado</h2><p id="pneUsuarioMatchesSummary">Sin coincidencias relacionadas.</p></div></div><p class="load-status" id="pneUsuarioMatchesEmpty" role="status" hidden></p><div class="apm-data-table" id="pneUsuarioMatchesTable" hidden></div></div>
+      </section>
+
+      <section class="view" id="dashboard">
+        <div class="view-heading"><div><h1>Cuadro de mando</h1><p>Vistas basadas en perimetro APM - ICT ACCA. Selecciona cualquier elemento de un gráfico para ver el detalle de las tablas asociadas.</p></div></div>
+        <p class="load-status dash-note" id="dashboardMessage" role="status" hidden></p>
+        <div class="dash-kpis" id="dashboardKpis"></div>
+        <div class="dash-grid" id="dashboardGrid">
+          <div class="panel dash-card"><div class="panel-heading"><div><h2>Aplicaciones por país</h2><p>Top 10 países; el resto se agrupa en Otros.</p></div></div><div id="dashChartCountry"></div></div>
+          <div class="panel dash-card"><div class="panel-heading"><div><h2>Aplicaciones por estado</h2><p>Distribución según el campo Estado de DATO_APM.</p></div></div><div id="dashChartState"></div></div>
+          <div class="panel dash-card"><div class="panel-heading"><div><h2>Registros por actividad</h2><p>Registros vinculados a aplicaciones activas, por tabla.</p></div></div><div id="dashChartSource"></div></div>
+          <div class="panel dash-card"><div class="panel-heading"><div><h2>Top 10 System Manager</h2><p>Mayor número de registros pendientes en sus aplicaciones.</p></div></div><div id="dashChartManager"></div></div>
+          <div class="panel dash-card"><div class="panel-heading"><div><h2>Top 10 aplicaciones</h2><p>Aplicaciones con más registros pendientes.</p></div></div><div id="dashChartApps"></div></div>
+          <div class="panel dash-card"><div class="panel-heading"><div><h2>Aplicaciones con y sin tareas</h2><p>Aplicaciones activas con al menos un registro vinculado.</p></div></div><div id="dashChartPending"></div></div>
+        </div>
+        <div class="panel results" id="dashboardDetailPanel" hidden><div class="panel-heading"><div><h2 id="dashboardDetailTitle"></h2><p id="dashboardDetailSummary"></p></div><button class="button-secondary" id="dashboardDetailClose" type="button">Cerrar detalle</button></div><div id="dashboardDetailBody"></div></div>
+      </section>
+
+      <section class="view" id="performance">
+        <div class="view-heading"><div><h1>Reporte de Performance</h1></div></div>
+        <div class="performance-actions"><button class="button-green" id="rankingSystemManagerButton" type="button">Ranking cumplimiento por System Manager</button><button class="button-green" id="rankingCountryButton" type="button">Ranking cumplimiento agrupado por país</button></div>
+        <div class="panel results" id="rankingSystemManagerPanel" hidden style="margin-top:20px"><div class="panel-heading"><div><h2>Número de tareas en curso o pendiente, Cyber o Cumplimiento</h2><p id="rankingSystemManagerSummary"></p></div></div><p class="load-status" id="rankingSystemManagerMessage" role="status" hidden></p><div class="apm-data-table" id="rankingSystemManagerTable" hidden></div><p class="load-status" id="rankingUnmatched" role="status" hidden></p></div>
+        <div class="panel results" id="rankingCountryPanel" hidden style="margin-top:20px"><div class="panel-heading"><div><h2>Número de tareas en curso o pendiente, Cyber o Cumplimiento por Country</h2><p id="rankingCountrySummary"></p></div></div><p class="load-status" id="rankingCountryMessage" role="status" hidden></p><div class="apm-data-table" id="rankingCountryTable" hidden></div><p class="load-status" id="rankingCountryUnmatched" role="status" hidden></p></div>
+      </section>
+
+      <section class="view" id="create">
+        <div class="view-heading"><div><h1>Crear nuevo APM</h1><p>Registra una solicitud para incorporar una nueva aplicación al ecosistema.</p></div></div>
+        <div class="create-grid"><div class="panel"><div class="panel-heading"><div><h2>Datos mínimos del APM</h2><p>Completa la información inicial para iniciar la revisión.</p></div></div><div class="filter-grid"><div class="field"><label>Digital Object Code *</label><input placeholder="Código propuesto"></div><div class="field"><label>Nombre de la aplicación *</label><input placeholder="Nombre del APM"></div><div class="field"><label>System Manager *</label><input placeholder="Nombre completo"></div><div class="field"><label>Digital Enabler *</label><input placeholder="Área o equipo"></div><div class="field"><label>Data Owner *</label><input placeholder="Nombre completo"></div><div class="field"><label>Risk Manager *</label><input placeholder="Nombre completo"></div><div class="field"><label>Response Manager *</label><input placeholder="Nombre completo"></div><div class="field"><label>Country *</label><select><option>Seleccionar país</option><option>España</option><option>Italia</option><option>Brasil</option></select></div><div class="field full"><label>Descripción y justificación</label><textarea placeholder="Describe brevemente el objetivo de la aplicación..."></textarea></div></div><div class="form-actions"><button class="button-secondary">Guardar borrador</button><button class="button-primary" data-message="Solicitud creada y enviada al primer aprobador">Crear nuevo APM</button></div></div><div class="panel"><div class="panel-heading"><div><h2>Flujo de aprobación</h2><p>La solicitud seguirá estas etapas.</p></div></div><div class="steps"><div class="step"><span class="step-number">1</span><div><strong>Revisión inicial</strong><small>Validación de la información</small></div></div><div class="step-line"></div><div class="step"><span class="step-number">2</span><div><strong>Evaluación de riesgo</strong><small>Revisión del Risk Manager</small></div></div><div class="step-line"></div><div class="step"><span class="step-number">3</span><div><strong>Aprobación final</strong><small>Alta definitiva del APM</small></div></div></div></div></div>
+      </section>
+
+      <section class="view" id="uploads">
+        <div class="view-heading"><div><h1>Cargas de datos</h1><p>Actualiza las tablas base de la plataforma mediante archivos Microsoft Excel.</p></div></div>
+        <div class="panel"><div class="panel-heading"><div><h2>Selecciona el tipo de información</h2><p>Cada carga reemplazará los datos anteriores de su categoría.</p></div><span class="tag amber">Carga manual</span></div><div class="upload-grid"><article class="upload-card"><div class="upload-icon">▦</div><h3>Información del APM</h3><p>Datos principales, responsables, país y atributos de cada aplicación.</p><label class="file-label">Seleccionar Excel<input id="apmExcelInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label><button id="loadApmButton" class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-clear-table="PNE_USUARIO"><div class="upload-icon">▦</div><h3>PNE A2A Robot</h3><p>Usuarios PNE: estado, acción planificada, APM asociado y justificación.</p><label class="file-label">Seleccionar Excel<input id="pneExcelInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label><button id="loadPneButton" class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Datos Hacking Etico" data-memory-table="HE_SIN_PLAN"><div class="upload-icon">⚠</div><h3>Vuln H.E sin plan</h3><p>Vulnerablidades criticas y altas sin plan de acción</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Datos patching" data-memory-table="HE_CON_PLAN"><div class="upload-icon">↻</div><h3>Vuln H.E con plan</h3><p>Vulnerablidades criticas y altas CON plan</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="H.E planificado a ejecutar" data-memory-table="HE_PLANIFICADO"><div class="upload-icon">▦</div><h3>H.E planificado a ejecutar</h3><p>Carga el Excel correspondiente a H.E planificado a ejecutar.</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Patching Program OP Soft" data-memory-table="DATOS_PATCHING_OP_SOFT"><div class="upload-icon">↻</div><h3>Patching Program OP Soft</h3><p>Carga el Excel correspondiente a Patching Program OP Soft.</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Patching Program DecvSecOps" data-memory-table="DATOS_PATCHING_DECVSECOPS"><div class="upload-icon">↻</div><h3>Patching Program DecvSecOps</h3><p>Carga el Excel correspondiente a Patching Program DecvSecOps.</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Auditoria Interna" data-memory-table="DATOS_AUDITORIA_INTERNA"><div class="upload-icon">▦</div><h3>Auditoria Interna</h3><p>Carga el Excel correspondiente a Auditoria Interna.</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Auditoria IMP ICART" data-memory-table="DATOS_AUDITORIA_IMP_ICART"><div class="upload-icon">▦</div><h3>Auditoria IMP ICART</h3><p>Carga el Excel correspondiente a Auditoria IMP ICART.</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article><article class="upload-card" data-upload-type="Auditoria KPMG ICART" data-memory-table="DATOS_AUDITORIA_KPMG_ICART"><div class="upload-icon">▦</div><h3>Auditoria KPMG ICART</h3><p>Carga el Excel correspondiente a Auditoria KPMG ICART.</p><label class="file-label">Seleccionar Excel<input type="file" accept=".xlsx,.xls"></label><button class="button-primary" style="margin-top:10px;width:100%" type="button">Cargar</button></article></div></div>
+        <div class="panel results" id="apmDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga DATO_APM</h2><p id="apmDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="apmLoadStatus" role="status"></p><div class="apm-data-table" id="apmDataTable"></div></div>
+        <div class="panel results" id="pneUsuarioDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga PNE_USUARIO</h2><p id="pneUsuarioDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="pneUsuarioLoadStatus" role="status"></p><div class="apm-data-table" id="pneUsuarioDataTable"></div></div>
+        <div class="panel results" id="impIcartDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga DATOS_AUDITORIA_IMP_ICART</h2><p id="impIcartDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="impIcartLoadStatus" role="status"></p><div class="apm-data-table" id="impIcartDataTable"></div></div>
+        <div class="panel results" id="kpmgIcartDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga DATOS_AUDITORIA_KPMG_ICART</h2><p id="kpmgIcartDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="kpmgIcartLoadStatus" role="status"></p><div class="apm-data-table" id="kpmgIcartDataTable"></div></div>
+        <div class="panel results" id="patchingOpSoftDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga DATOS_PATCHING_OP_SOFT</h2><p id="patchingOpSoftDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="patchingOpSoftLoadStatus" role="status"></p><div class="apm-data-table" id="patchingOpSoftDataTable"></div></div>
+        <div class="panel results" id="hePlanificadoDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga HE_PLANIFICADO</h2><p id="hePlanificadoDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="hePlanificadoLoadStatus" role="status"></p><div class="apm-data-table" id="hePlanificadoDataTable"></div></div>
+        <div class="panel results" id="heConPlanDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga HE_CON_PLAN</h2><p id="heConPlanDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="heConPlanLoadStatus" role="status"></p><div class="apm-data-table" id="heConPlanDataTable"></div></div>
+        <div class="panel results" id="heSinPlanDataPanel" hidden><div class="panel-heading"><div><h2>Reporte de carga HE_SIN_PLAN</h2><p id="heSinPlanDataSummary">Sin datos cargados.</p></div></div><p class="load-status" id="heSinPlanLoadStatus" role="status"></p><div class="apm-data-table" id="heSinPlanDataTable"></div></div>
+        <div class="panel results" id="loadHistoryPanel"><div class="panel-heading"><div><h2>Histórico de cargas</h2><p>Últimas actualizaciones realizadas en la plataforma.</p></div></div><table><thead><tr><th>Tipo de información</th><th>Archivo</th><th>Fecha de carga</th><th>Registros</th><th>Estado</th></tr></thead><tbody id="loadHistoryRows"></tbody></table></div>
+      </section>
+
+      <section class="view" id="users">
+        <div class="view-heading users-heading"><div><h1>Gestión de usuarios</h1></div><button class="button-primary" id="createUserButton" type="button">Crear Usuario</button></div>
+        <div class="users-tabs" role="tablist" aria-label="Gestión de usuarios">
+          <button class="users-tab" id="usersTab" type="button" role="tab" aria-selected="true" tabindex="0">Usuarios</button>
+          <button class="users-tab" id="rolesTab" type="button" role="tab" aria-selected="false" tabindex="-1">Roles y permisos</button>
+        </div>
+        <div class="panel users-panel" id="usersPanel" role="tabpanel" aria-labelledby="usersTab">
+          <div class="users-toolbar">
+            <div class="field"><label for="userSearch">BUSCAR</label><input id="userSearch" type="search" placeholder="Nombre, correo, area o corporativo"></div>
+            <div class="field"><label for="userRoleFilter">ROL</label><select id="userRoleFilter"><option value="">Todos los roles</option><option>Administrador</option><option>System DU-DE</option><option>Jefatura</option></select></div>
+            <div class="field"><label for="userStatusFilter">ESTADO</label><select id="userStatusFilter"><option value="">Todos</option><option>Activo</option><option>Inactivo</option></select></div>
+            <div class="field"><label for="userPageSize">POR PÁGINA</label><select id="userPageSize"><option>10</option><option>25</option><option>50</option><option>100</option></select></div>
+            <div class="users-toolbar-actions"><button class="button-secondary" id="downloadUsersCsv" type="button">Descargar CSV</button><button class="button-secondary" id="importUsersCsv" type="button">Importar CSV</button><input id="usersCsvFile" type="file" accept=".csv,text/csv" hidden></div>
+          </div>
+          <div class="users-table-wrap">
+            <table class="users-table" aria-label="Usuarios">
+              <thead><tr><th>USUARIO</th><th>PAÍS</th><th>ROL</th><th>ESTADO</th><th>ACCIONES</th></tr></thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+          <div class="users-pagination"><span id="usersPageSummary" aria-live="polite"></span><div class="users-pagination-controls"><span id="usersPageNumber"></span><button class="button-secondary" id="usersPreviousPage" type="button">Anterior</button><button class="button-secondary" id="usersNextPage" type="button">Siguiente</button></div></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <dialog class="users-dialog" id="userEditDialog" aria-labelledby="userEditTitle">
+    <form id="userEditForm">
+      <h2 id="userEditTitle">Editar usuario</h2>
+      <input id="userEditId" type="hidden">
+      <div class="users-dialog-grid">
+        <div class="field"><label for="userEditName">Nombre</label><input id="userEditName" required></div>
+        <div class="field"><label for="userEditEmail">Email</label><input id="userEditEmail" type="email" required></div>
+        <div class="field"><label for="userEditArea">Área/Gerencia</label><input id="userEditArea"></div>
+        <div class="field"><label for="userEditCorporate">Corporativo</label><input id="userEditCorporate"></div>
+        <div class="field"><label for="userEditCountry">País</label><input id="userEditCountry"></div>
+        <div class="field"><label for="userEditRole">Rol</label><select id="userEditRole"><option>Administrador</option><option>System DU-DE</option><option>Jefatura</option></select></div>
+        <div class="field"><label for="userEditStatus">Estado</label><select id="userEditStatus"><option>Activo</option><option>Inactivo</option></select></div>
+      </div>
+      <div class="users-dialog-actions"><button class="button-secondary" id="cancelUserEdit" type="button">Cancelar</button><button class="button-primary" type="submit">Guardar</button></div>
+    </form>
+  </dialog>
+  <dialog class="users-dialog" id="userConfirmDialog" aria-labelledby="userConfirmTitle">
+    <h2 id="userConfirmTitle">Confirmar acción</h2>
+    <p class="users-dialog-copy" id="userConfirmMessage"></p>
+    <div class="users-dialog-actions"><button class="button-secondary" id="cancelUserConfirm" type="button">Cancelar</button><button class="button-primary" id="acceptUserConfirm" type="button">Confirmar</button></div>
+  </dialog>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    const labels = { applications: 'Mis aplicaciones', dashboard: 'Cuadro de mando', performance: 'Reporte de Performance', create: 'Crear nuevo APM', uploads: 'Cargas de datos', users: 'Gestión de usuarios' };
+    document.querySelectorAll('.users-tab').forEach((tab) => tab.addEventListener('click', () => {
+      document.querySelectorAll('.users-tab').forEach((item) => {
+        const selected = item === tab;
+        item.setAttribute('aria-selected', String(selected));
+        item.tabIndex = selected ? 0 : -1;
+      });
+      document.querySelector('#usersPanel').hidden = tab.id !== 'usersTab';
+    }));
+    const userRoles = ['Administrador', 'System DU-DE', 'Jefatura'];
+    let users = [
+      { id: 1, name: 'Ana García', email: 'ana.garcia@example.com', area: 'Tecnología', corporate: 'Enel Chile', country: 'Chile', role: 'Administrador', status: 'Activo' },
+      { id: 2, name: 'Carlos Ruiz', email: 'carlos.ruiz@example.com', area: 'Operaciones', corporate: 'Enel Colombia', country: 'Colombia', role: 'System DU-DE', status: 'Activo' },
+      { id: 3, name: 'Lucía Fernández', email: 'lucia.fernandez@example.com', area: 'Ciberseguridad', corporate: 'Enel España', country: 'España', role: 'Jefatura', status: 'Activo' },
+      { id: 4, name: 'Mateo Silva', email: 'mateo.silva@example.com', area: 'Infraestructura', corporate: 'Enel Brasil', country: 'Brasil', role: 'System DU-DE', status: 'Inactivo' },
+      { id: 5, name: 'Sofía Torres', email: 'sofia.torres@example.com', area: 'Riesgos', corporate: 'Enel Perú', country: 'Perú', role: 'Jefatura', status: 'Activo' },
+      { id: 6, name: 'Diego Morales', email: 'diego.morales@example.com', area: 'Tecnología', corporate: 'Enel Argentina', country: 'Argentina', role: 'Administrador', status: 'Activo' },
+      { id: 7, name: 'Valentina Rojas', email: 'valentina.rojas@example.com', area: 'Operaciones', corporate: 'Enel Chile', country: 'Chile', role: 'System DU-DE', status: 'Inactivo' },
+      { id: 8, name: 'Andrés Vega', email: 'andres.vega@example.com', area: 'Ciberseguridad', corporate: 'Enel Colombia', country: 'Colombia', role: 'Jefatura', status: 'Activo' },
+      { id: 9, name: 'Camila Castro', email: 'camila.castro@example.com', area: 'Finanzas', corporate: 'Enel Uruguay', country: 'Uruguay', role: 'System DU-DE', status: 'Activo' },
+      { id: 10, name: 'Tomás Herrera', email: 'tomas.herrera@example.com', area: 'Infraestructura', corporate: 'Enel Perú', country: 'Perú', role: 'Jefatura', status: 'Inactivo' },
+      { id: 11, name: 'Isabel Navarro', email: 'isabel.navarro@example.com', area: 'Riesgos', corporate: 'Enel España', country: 'España', role: 'Administrador', status: 'Activo' },
+      { id: 12, name: 'Martín López', email: 'martin.lopez@example.com', area: 'Tecnología', corporate: 'Enel Brasil', country: 'Brasil', role: 'System DU-DE', status: 'Activo' }
+    ];
+    let nextUserId = users.length + 1;
+    let currentUserPage = 1;
+    let pendingUserConfirmation = null;
+    const userCsvColumns = [
+      ['Nombre', 'name'], ['Email', 'email'], ['Área/Gerencia', 'area'], ['Corporativo', 'corporate'],
+      ['País', 'country'], ['Rol', 'role'], ['Estado', 'status']
+    ];
+    function filteredUsers() {
+      const query = normalizeHeader(document.querySelector('#userSearch').value);
+      const role = document.querySelector('#userRoleFilter').value;
+      const status = document.querySelector('#userStatusFilter').value;
+      return users.filter((user) => {
+        const searchFields = [user.name, user.email, user.area, user.corporate].map(normalizeHeader);
+        return (!query || searchFields.some((value) => value.includes(query)))
+          && (!role || user.role === role)
+          && (!status || user.status === status);
+      });
+    }
+    function visibleUsers() {
+      const matches = filteredUsers();
+      const pageSize = Number(document.querySelector('#userPageSize').value);
+      const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+      currentUserPage = Math.min(currentUserPage, pageCount);
+      const start = (currentUserPage - 1) * pageSize;
+      return { matches, pageCount, pageRows: matches.slice(start, start + pageSize), start };
+    }
+    function renderUsersTable() {
+      const { matches, pageCount, pageRows, start } = visibleUsers();
+      const body = document.querySelector('#usersTableBody');
+      if (!pageRows.length) {
+        body.innerHTML = '<tr><td class="users-empty" colspan="5">No hay usuarios que coincidan con los filtros.</td></tr>';
+      } else {
+        body.innerHTML = pageRows.map((user) => `<tr>
+          <td><span class="users-cell-main">${escapeHtml(user.name)}</span><span class="users-cell-sub">${escapeHtml(user.email)}</span></td>
+          <td>${escapeHtml(user.country)}</td><td>${escapeHtml(user.role)}</td>
+          <td><span class="tag ${user.status === 'Activo' ? 'green' : 'amber'}">${escapeHtml(user.status)}</span></td>
+          <td><div class="users-row-actions">
+            <button class="user-row-action" type="button" data-user-action="edit" data-user-id="${user.id}">Editar</button>
+            <button class="user-row-action" type="button" data-user-action="disable" data-user-id="${user.id}">Deshabilitar</button>
+            <button class="user-row-action" type="button" data-user-action="reset" data-user-id="${user.id}">Restablecer clave</button>
+            <button class="user-row-action danger" type="button" data-user-action="delete" data-user-id="${user.id}">Eliminar</button>
+          </div></td>
+        </tr>`).join('');
+      }
+      const first = matches.length ? start + 1 : 0;
+      const last = Math.min(start + pageRows.length, matches.length);
+      document.querySelector('#usersPageSummary').textContent = `Mostrando ${first}-${last} de ${matches.length} usuarios`;
+      document.querySelector('#usersPageNumber').textContent = `Página ${currentUserPage} de ${pageCount}`;
+      document.querySelector('#usersPreviousPage').disabled = currentUserPage <= 1;
+      document.querySelector('#usersNextPage').disabled = currentUserPage >= pageCount;
+    }
+    function showUserEditor(userId = '') {
+      const form = document.querySelector('#userEditForm');
+      const user = users.find((item) => item.id === Number(userId));
+      form.reset();
+      document.querySelector('#userEditId').value = user ? String(user.id) : '';
+      document.querySelector('#userEditTitle').textContent = user ? 'Editar usuario' : 'Crear usuario';
+      document.querySelector('#userEditName').value = user?.name || '';
+      document.querySelector('#userEditEmail').value = user?.email || '';
+      document.querySelector('#userEditArea').value = user?.area || '';
+      document.querySelector('#userEditCorporate').value = user?.corporate || '';
+      document.querySelector('#userEditCountry').value = user?.country || '';
+      document.querySelector('#userEditRole').value = user?.role || userRoles[0];
+      document.querySelector('#userEditStatus').value = user?.status || 'Activo';
+      document.querySelector('#userEditDialog').showModal();
+    }
+    function showUserConfirmation(message, confirmText, callback) {
+      pendingUserConfirmation = callback;
+      document.querySelector('#userConfirmMessage').textContent = message;
+      document.querySelector('#acceptUserConfirm').textContent = confirmText;
+      document.querySelector('#userConfirmDialog').showModal();
+    }
+    document.querySelector('#createUserButton').addEventListener('click', () => showUserEditor());
+    document.querySelector('#cancelUserEdit').addEventListener('click', () => document.querySelector('#userEditDialog').close());
+    document.querySelector('#userEditForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!event.currentTarget.reportValidity()) return;
+      const id = Number(document.querySelector('#userEditId').value);
+      const user = {
+        id: id || nextUserId++,
+        name: document.querySelector('#userEditName').value.trim(),
+        email: document.querySelector('#userEditEmail').value.trim(),
+        area: document.querySelector('#userEditArea').value.trim(),
+        corporate: document.querySelector('#userEditCorporate').value.trim(),
+        country: document.querySelector('#userEditCountry').value.trim(),
+        role: document.querySelector('#userEditRole').value,
+        status: document.querySelector('#userEditStatus').value
+      };
+      if (id) users = users.map((item) => item.id === id ? user : item);
+      else users.unshift(user);
+      currentUserPage = 1;
+      document.querySelector('#userEditDialog').close();
+      renderUsersTable();
+      showToast(id ? 'Usuario actualizado.' : 'Usuario creado.');
+    });
+    document.querySelector('#cancelUserConfirm').addEventListener('click', () => {
+      pendingUserConfirmation = null;
+      document.querySelector('#userConfirmDialog').close();
+    });
+    document.querySelector('#acceptUserConfirm').addEventListener('click', () => {
+      const callback = pendingUserConfirmation;
+      pendingUserConfirmation = null;
+      document.querySelector('#userConfirmDialog').close();
+      if (callback) callback();
+    });
+    document.querySelector('#usersTableBody').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-user-action]');
+      if (!button) return;
+      const user = users.find((item) => item.id === Number(button.dataset.userId));
+      if (!user) return;
+      if (button.dataset.userAction === 'edit') showUserEditor(user.id);
+      if (button.dataset.userAction === 'disable') showUserConfirmation('¿Desea deshabilitar este usuario?', 'Deshabilitar', () => {
+        user.status = 'Inactivo';
+        renderUsersTable();
+        showToast('Usuario deshabilitado.');
+      });
+      if (button.dataset.userAction === 'reset') showToast('Se ha solicitado el restablecimiento de clave.');
+      if (button.dataset.userAction === 'delete') showUserConfirmation(`¿Desea eliminar a ${user.name}? Esta acción no se puede deshacer.`, 'Eliminar', () => {
+        users = users.filter((item) => item.id !== user.id);
+        renderUsersTable();
+        showToast('Usuario eliminado.');
+      });
+    });
+    ['#userRoleFilter', '#userStatusFilter', '#userPageSize'].forEach((selector) => document.querySelector(selector).addEventListener('change', () => {
+      currentUserPage = 1;
+      renderUsersTable();
+    }));
+    document.querySelector('#userSearch').addEventListener('input', () => {
+      currentUserPage = 1;
+      renderUsersTable();
+    });
+    document.querySelector('#usersPreviousPage').addEventListener('click', () => {
+      currentUserPage--;
+      renderUsersTable();
+    });
+    document.querySelector('#usersNextPage').addEventListener('click', () => {
+      currentUserPage++;
+      renderUsersTable();
+    });
+    document.querySelector('#downloadUsersCsv').addEventListener('click', () => {
+      const { pageRows } = visibleUsers();
+      const csvRows = [userCsvColumns.map(([header]) => header), ...pageRows.map((user) => userCsvColumns.map(([, field]) => user[field]))];
+      const csv = `\uFEFF${csvRows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n')}`;
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `usuarios_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+    document.querySelector('#importUsersCsv').addEventListener('click', () => document.querySelector('#usersCsvFile').click());
+    document.querySelector('#usersCsvFile').addEventListener('change', async (event) => {
+      const input = event.currentTarget;
+      const file = input.files[0];
+      if (!file) return;
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: true });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const sourceRows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+        const imported = sourceRows.map((row) => {
+          const values = new Map(Object.entries(row).map(([key, value]) => [normalizeHeader(key), value]));
+          const valueOf = (...keys) => keys.map((key) => values.get(normalizeHeader(key))).find((value) => value !== undefined) ?? '';
+          const roleValue = String(valueOf('Rol', 'Role')).trim();
+          const matchingRole = userRoles.find((role) => normalizeHeader(role) === normalizeHeader(roleValue));
+          return {
+            id: nextUserId++,
+            name: String(valueOf('Nombre', 'Usuario', 'User', 'Name')).trim(),
+            email: String(valueOf('Email', 'Correo', 'Correo electrónico', 'Mail')).trim(),
+            area: String(valueOf('Área/Gerencia', 'Area/Gerencia', 'Área', 'Area', 'Gerencia')).trim(),
+            corporate: String(valueOf('Corporativo', 'Corporate')).trim(),
+            country: String(valueOf('País', 'Pais', 'Country')).trim(),
+            role: matchingRole || roleValue || userRoles[0],
+            status: normalizeHeader(valueOf('Estado', 'Status')) === 'inactivo' ? 'Inactivo' : 'Activo'
+          };
+        }).filter((user) => user.name || user.email);
+        if (!imported.length) {
+          showToast('El CSV no contiene usuarios válidos.');
+          return;
+        }
+        users.push(...imported);
+        currentUserPage = 1;
+        renderUsersTable();
+        showToast(`Importación completada: ${imported.length} usuario(s).`);
+      } catch (error) {
+        showToast('No se pudo leer el archivo CSV.');
+      } finally {
+        input.value = '';
+      }
+    });
+    renderUsersTable();
+    const expectedApmColumns = ['Digital Object Code', 'Nombre', 'Estado', 'Lifecycle Status', 'Location', 'Country', 'ICT level 1', 'ICT level 2', 'ICT Level 3', 'Managed by', 'Class', 'Tipo de aplicación', 'ICR Relevant', 'Data protection relevant', 'System Manager', 'Data Owner / Service Owner', 'Digital Enabler / Staff Referent', 'Response Manager / ICT country governance & compliance', 'Risk Manager', 'Digital Object Convergence / Nickname', 'Application published in internet', 'BIA Validity Date', 'Risk Analysis Validity Date', 'Delivery Unit Level 1', 'Delivery Unit Level 2', 'Digital Accessibility', 'Digital Enabler / Staff level 1', 'Digital Enabler / Staff level 2', 'IMAC / IMOT Priorization', 'IMAC/ IMOT status', 'Ethical Hacking Needed', 'Last Ethical Hacking Date', 'Expected End of Life', 'Expected date to production', 'Gold Status', 'APP with IaaS Infrastructure', 'APP version', 'APP other OS', 'Architecture', 'WAF Protected', 'Dirección IP', 'Licencia', 'Mobile Application', 'Springlab status', 'Technology', 'Tipo de arquitectura', 'Databases', 'DataSource', 'Proveedor de soporte', 'Provider', 'Total Users', 'Propietario del negocio', 'Propietario de aplicación de TI', 'Target Active users (monthly avg)', 'Inherit BLE - client organization', 'Business Legal Entity Compliant', 'Business Process Compliant', 'Vendor', 'Operational Support Group', 'Incident Support Group', 'APP Type', 'Active users (monthly avg of last quarter)', 'Availability', 'T.I.M.E quadrant'];
+    const HE_SIN_PLAN_FIELDS = ['Número', 'Estado', 'Prioridad', 'Resumen', 'How To Solve', 'Expected end date', 'Activity Name', 'Application', 'APM_ApplicationCode', 'APM_Countries', 'APM_Managed by', 'Application Priority', 'Application published in internet', 'ICFR Relevant', 'GDPR Relevant', 'Target Type', 'ICT Level 1', 'ICT Level 2', 'Digital Enabler', 'APM Global demand', 'Clase', 'Work group', 'Last Check', 'Sys ID Team', 'Origen', 'Fecha de finalización original'];
+    const HE_CON_PLAN_FIELDS = ['Número', 'Estado', 'Prioridad', 'Resumen', 'How To Solve', 'Expected end date', 'Activity Name', 'Application', 'APM_ApplicationCode', 'APM_Countries', 'APM_Managed by', 'Application Priority', 'Application published in internet', 'ICFR Relevant', 'GDPR Relevant', 'Target Type', 'ICT Level 1', 'ICT Level 2', 'Digital Enabler', 'APM Global demand', 'Clase', 'Work group', 'Last Check', 'Sys ID Team', 'Origen', 'Fecha de finalización original'];
+    const HE_PLANIFICADO_FIELDS = ['Number', 'Activity Name', 'Application', 'APM_ApplicationCode', 'APM_Countries', 'APM_Managed by', 'ICT Level 1', 'ICT Level 2', 'Digital Enabler', 'APM Global demand', 'Class', 'Check', 'Reason', 'Priority', 'APM_System_Manager', 'Target Type', 'Technical details', 'State', 'Rejection Details', 'Rejection More Details', 'Times Rejected', 'Days in New', 'Planned start date', 'Planned end date', 'Clase', 'EH Plan', 'Parent Activity', 'Sys ID Team', 'Entity', 'Work group', '# Closed Critical VUL', '# Closed High VUL'];
+    const DATOS_PATCHING_OP_SOFT_FIELDS = ['Server', 'Environment', 'Operating System', 'Tag Type', 'APM Code', 'Application', 'System Manger', 'Digital Enabler', 'ICT Level 1', 'ICT Level 2', 'Global Demand', 'Critical KPI Application', 'OS Linux Manual Patchable', 'OS Linux Manual Tot.', 'OS Linux Automatic Patchable', 'OS Linux Automatic Tot.', 'OS Windows', 'Java Managed', 'Java Not Managed', 'SW Dismiss', 'SW Other', 'Tot. Vulns Open', 'Tot. OS Linux Manual Planned', 'Tot. Java/SW Planned'];
+    const DATOS_AUDITORIA_KPMG_ICART_FIELDS = ['Número', 'Estado', 'Process', 'Controls', 'Control Request', 'Grupo de asignación', 'Asignado a', 'Fiscal Year', 'Fecha de vencimiento', 'Deadline', 'Delay Days', 'Additional Comments', 'Technology', 'Application', 'Country', 'ICT Line', 'Related SPOC', 'Aplicación de empresa'];
+    const DATOS_AUDITORIA_IMP_ICART_FIELDS = ['Número', 'Estado', 'A', 'Abierto', 'Control Request', 'IMP Group', 'Controls', 'Phase', 'Application', 'Additional Comments', 'Tester', 'Related SPOC', 'Fiscal Year', 'Technology', 'Country', 'Asignado a', 'ICT Line'];
+    const INTERNAL_TABLES_STORAGE_KEY = 'APM_internal_tables';
+    const INTERNAL_DATABASE_NAME = 'APM_Cumplimiento_Data';
+    const INTERNAL_DATABASE_VERSION = 2;
+    const INTERNAL_METADATA_STORE = '_metadata';
+    const INTERNAL_TABLE_NAMES = ['DATO_APM', 'HE_SIN_PLAN', 'HE_CON_PLAN', 'HE_PLANIFICADO', 'DATOS_PATCHING_OP_SOFT', 'DATOS_PATCHING_DECVSECOPS', 'DATOS_AUDITORIA_KPMG_ICART', 'DATOS_AUDITORIA_IMP_ICART', 'DATOS_AUDITORIA_INTERNA', 'PNE_USUARIO'];
+    const internalTables = new Map();
+    const internalTableNames = new WeakMap();
+    const observedValueProxies = new WeakMap();
+    const internalSaveTimers = new Map();
+    let internalDatabasePromise;
+    let internalPersistenceSuspended = 0;
+    let internalTablesReady = Promise.resolve();
+    function createPersistentTable(tableName) {
+      const table = new Proxy([], {
+        get(target, property, receiver) {
+          return observePersistentValue(Reflect.get(target, property, receiver), tableName);
+        },
+        set(target, property, value, receiver) {
+          const result = Reflect.set(target, property, observePersistentValue(value, tableName), receiver);
+          if (result && !internalPersistenceSuspended) scheduleInternalTableSave(tableName);
+          return result;
+        },
+        deleteProperty(target, property) {
+          const result = Reflect.deleteProperty(target, property);
+          if (result && !internalPersistenceSuspended) scheduleInternalTableSave(tableName);
+          return result;
+        }
+      });
+      internalTables.set(tableName, table);
+      internalTableNames.set(table, tableName);
+      return table;
+    }
+    function observePersistentValue(value, tableName) {
+      if (!value || typeof value !== 'object' || value instanceof Date) return value;
+      let proxiesByTable = observedValueProxies.get(value);
+      if (!proxiesByTable) {
+        proxiesByTable = new Map();
+        observedValueProxies.set(value, proxiesByTable);
+      }
+      if (proxiesByTable.has(tableName)) return proxiesByTable.get(tableName);
+      const proxy = new Proxy(value, {
+        get(target, property, receiver) {
+          return observePersistentValue(Reflect.get(target, property, receiver), tableName);
+        },
+        set(target, property, nextValue, receiver) {
+          const result = Reflect.set(target, property, observePersistentValue(nextValue, tableName), receiver);
+          if (result && !internalPersistenceSuspended) scheduleInternalTableSave(tableName);
+          return result;
+        },
+        deleteProperty(target, property) {
+          const result = Reflect.deleteProperty(target, property);
+          if (result && !internalPersistenceSuspended) scheduleInternalTableSave(tableName);
+          return result;
+        }
+      });
+      proxiesByTable.set(tableName, proxy);
+      return proxy;
+    }
+    function openInternalDatabase() {
+      if (!window.indexedDB) return Promise.reject(new Error('IndexedDB no está disponible en este navegador.'));
+      if (!internalDatabasePromise) {
+        internalDatabasePromise = new Promise((resolve, reject) => {
+          let request;
+          try {
+            request = window.indexedDB.open(INTERNAL_DATABASE_NAME, INTERNAL_DATABASE_VERSION);
+          } catch (error) {
+            reject(error);
+            return;
+          }
+          request.onupgradeneeded = () => {
+            const database = request.result;
+            INTERNAL_TABLE_NAMES.forEach((name) => {
+              if (!database.objectStoreNames.contains(name)) database.createObjectStore(name, { autoIncrement: true });
+            });
+            if (!database.objectStoreNames.contains(INTERNAL_METADATA_STORE)) database.createObjectStore(INTERNAL_METADATA_STORE, { keyPath: 'key' });
+          };
+          request.onsuccess = () => {
+            const database = request.result;
+            database.onversionchange = () => database.close();
+            resolve(database);
+          };
+          request.onerror = () => reject(request.error || new Error('No se pudo abrir IndexedDB.'));
+          request.onblocked = () => showToast('IndexedDB está bloqueado por otra pestaña de esta aplicación.');
+        }).catch((error) => {
+          internalDatabasePromise = null;
+          throw error;
+        });
+      }
+      return internalDatabasePromise;
+    }
+    function readInternalStore(database, storeName, key) {
+      return new Promise((resolve, reject) => {
+        let transaction;
+        try {
+          transaction = database.transaction(storeName, 'readonly');
+          const request = key === undefined ? transaction.objectStore(storeName).getAll() : transaction.objectStore(storeName).get(key);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('No se pudieron leer los datos guardados.'));
+          transaction.onabort = () => reject(transaction.error || new Error('La lectura de IndexedDB fue cancelada.'));
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }
+    function toPlainData(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+    function persistInternalTable(tableName, records = internalTables.get(tableName), metadata = null) {
+      const timer = internalSaveTimers.get(tableName);
+      if (timer) clearTimeout(timer);
+      internalSaveTimers.delete(tableName);
+      let snapshot;
+      try {
+        snapshot = toPlainData(records);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      let metadataSnapshot;
+      if (metadata) {
+        try {
+          metadataSnapshot = toPlainData(metadata.value);
+        } catch (error) {
+          return Promise.reject(error);
+        }
+      }
+      return openInternalDatabase().then((database) => new Promise((resolve, reject) => {
+        let transaction;
+        try {
+          transaction = database.transaction(metadata ? [tableName, INTERNAL_METADATA_STORE] : tableName, 'readwrite');
+          const store = transaction.objectStore(tableName);
+          store.clear();
+          snapshot.forEach((record) => store.add(record));
+          if (metadata) transaction.objectStore(INTERNAL_METADATA_STORE).put({ key: metadata.key, value: metadataSnapshot });
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error || new Error('No se pudieron guardar los datos en IndexedDB.'));
+          transaction.onabort = () => reject(transaction.error || new Error('El guardado en IndexedDB fue cancelado.'));
+        } catch (error) {
+          reject(error);
+        }
+      }));
+    }
+    function persistInternalMetadata(key, value) {
+      let snapshot;
+      try {
+        snapshot = toPlainData(value);
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return openInternalDatabase().then((database) => new Promise((resolve, reject) => {
+        try {
+          const transaction = database.transaction(INTERNAL_METADATA_STORE, 'readwrite');
+          transaction.objectStore(INTERNAL_METADATA_STORE).put({ key, value: snapshot });
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error || new Error('No se pudieron guardar los metadatos en IndexedDB.'));
+          transaction.onabort = () => reject(transaction.error || new Error('El guardado de metadatos fue cancelado.'));
+        } catch (error) {
+          reject(error);
+        }
+      }));
+    }
+    function storageErrorMessage(error) {
+      return error?.name === 'QuotaExceededError'
+        ? 'IndexedDB está lleno. Libera espacio del navegador y vuelve a intentar guardar.'
+        : `No se pudieron guardar los datos en IndexedDB: ${error?.message || 'error de almacenamiento'}`;
+    }
+    function scheduleInternalTableSave(tableName) {
+      if (!tableName || internalPersistenceSuspended) return;
+      const timer = internalSaveTimers.get(tableName);
+      if (timer) clearTimeout(timer);
+      internalSaveTimers.set(tableName, setTimeout(() => {
+        internalSaveTimers.delete(tableName);
+        persistInternalTable(tableName).catch((error) => showToast(storageErrorMessage(error)));
+      }, 150));
+    }
+    let DATO_APM = createPersistentTable('DATO_APM');
+    window.DATO_APM = DATO_APM;
+    let DATO_APM_COLUMNS = [];
+    let HE_SIN_PLAN = createPersistentTable('HE_SIN_PLAN');
+    window.HE_SIN_PLAN = HE_SIN_PLAN;
+    let HE_CON_PLAN = createPersistentTable('HE_CON_PLAN');
+    window.HE_CON_PLAN = HE_CON_PLAN;
+    let HE_PLANIFICADO = createPersistentTable('HE_PLANIFICADO');
+    window.HE_PLANIFICADO = HE_PLANIFICADO;
+    let DATOS_PATCHING_OP_SOFT = createPersistentTable('DATOS_PATCHING_OP_SOFT');
+    window.DATOS_PATCHING_OP_SOFT = DATOS_PATCHING_OP_SOFT;
+    let DATOS_PATCHING_DECVSECOPS = createPersistentTable('DATOS_PATCHING_DECVSECOPS');
+    window.DATOS_PATCHING_DECVSECOPS = DATOS_PATCHING_DECVSECOPS;
+    let DATOS_AUDITORIA_KPMG_ICART = createPersistentTable('DATOS_AUDITORIA_KPMG_ICART');
+    window.DATOS_AUDITORIA_KPMG_ICART = DATOS_AUDITORIA_KPMG_ICART;
+    let DATOS_AUDITORIA_IMP_ICART = createPersistentTable('DATOS_AUDITORIA_IMP_ICART');
+    window.DATOS_AUDITORIA_IMP_ICART = DATOS_AUDITORIA_IMP_ICART;
+    let DATOS_AUDITORIA_INTERNA = createPersistentTable('DATOS_AUDITORIA_INTERNA');
+    window.DATOS_AUDITORIA_INTERNA = DATOS_AUDITORIA_INTERNA;
+    const PNE_USUARIO_FIELDS = ['USER ID', 'USER TYPE', 'USER STATUS', 'LAST LOGON', 'CREATION DATE', 'LAST PWD SET', 'ASSIGNEE', 'APM NAME', 'APM CODE', 'STATUS', 'ACTION', 'PLANNED DATE', 'Reason', 'Unmanaged Reason Justification', 'Suggested Action'];
+    let PNE_USUARIO = createPersistentTable('PNE_USUARIO');
+    window.PNE_USUARIO = PNE_USUARIO;
+    // Histórico en memoria: solo se agregan cargas que terminaron correctamente.
+    let Historico_cargas = [];
+    window.Historico_cargas = Historico_cargas;
+    const toast = document.querySelector('#toast');
+    let toastTimer;
+    function showToast(message) { toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2600); }
+    // Normaliza encabezados para comparar sin diferencias de formato o tildes.
+    function normalizeHeader(value) { return String(value ?? '').trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    function normalizeCell(value) { if (value === undefined || value === null || value === '') return null; if (value instanceof Date) return value.toISOString(); return value; }
+    function replaceTableContents(table, records, persist = true) {
+      const tableName = internalTableNames.get(table);
+      internalPersistenceSuspended++;
+      try {
+        table.length = 0;
+        records.forEach((record) => table.push(record));
+      } finally {
+        internalPersistenceSuspended--;
+      }
+      if (persist && tableName) scheduleInternalTableSave(tableName);
+    }
+    function ensureHeSinPlanFields(record) {
+      const normalizedValues = new Map(Object.entries(record).map(([key, value]) => [normalizeHeader(key), value]));
+      HE_SIN_PLAN_FIELDS.forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+          record[field] = normalizedValues.get(normalizeHeader(field)) ?? null;
+        }
+      });
+      return record;
+    }
+    function ensureHeConPlanFields(record) {
+      const normalizedValues = new Map(Object.entries(record).map(([key, value]) => [normalizeHeader(key), value]));
+      HE_CON_PLAN_FIELDS.forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+          record[field] = normalizedValues.get(normalizeHeader(field)) ?? null;
+        }
+      });
+      return record;
+    }
+    function ensureHePlanificadoFields(record) {
+      const normalizedValues = new Map(Object.entries(record).map(([key, value]) => [normalizeHeader(key), value]));
+      HE_PLANIFICADO_FIELDS.forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+          record[field] = normalizedValues.get(normalizeHeader(field)) ?? null;
+        }
+      });
+      return record;
+    }
+    function ensureDatosPatchingOpSoftFields(record) {
+      const normalizedValues = new Map(Object.entries(record).map(([key, value]) => [normalizeHeader(key), value]));
+      DATOS_PATCHING_OP_SOFT_FIELDS.forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+          record[field] = normalizedValues.get(normalizeHeader(field)) ?? null;
+        }
+      });
+      return record;
+    }
+    function ensureDatosAuditoriaKpmgIcartFields(record) {
+      const normalizedValues = new Map(Object.entries(record).map(([key, value]) => [normalizeHeader(key), value]));
+      DATOS_AUDITORIA_KPMG_ICART_FIELDS.forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+          record[field] = normalizedValues.get(normalizeHeader(field)) ?? null;
+        }
+      });
+      return record;
+    }
+    function ensureDatosAuditoriaImpIcartFields(record) {
+      const normalizedValues = new Map(Object.entries(record).map(([key, value]) => [normalizeHeader(key), value]));
+      DATOS_AUDITORIA_IMP_ICART_FIELDS.forEach((field) => {
+        if (!Object.prototype.hasOwnProperty.call(record, field)) {
+          record[field] = normalizedValues.get(normalizeHeader(field)) ?? null;
+        }
+      });
+      return record;
+    }
+    function applyInternalTableSchema(tableName) {
+      const schemaMigrations = {
+        HE_SIN_PLAN: ensureHeSinPlanFields,
+        HE_CON_PLAN: ensureHeConPlanFields,
+        HE_PLANIFICADO: ensureHePlanificadoFields,
+        DATOS_PATCHING_OP_SOFT: ensureDatosPatchingOpSoftFields,
+        DATOS_AUDITORIA_KPMG_ICART: ensureDatosAuditoriaKpmgIcartFields,
+        DATOS_AUDITORIA_IMP_ICART: ensureDatosAuditoriaImpIcartFields
+      };
+      const migrateRecord = schemaMigrations[tableName];
+      if (migrateRecord) internalTables.get(tableName).forEach(migrateRecord);
+    }
+    function getLegacyTableRows(savedTables, tableName) {
+      const aliases = {
+        HE_SIN_PLAN: ['HE_SIN_PLAN', 'HE_SIN _PLAN', 'DATOS_HACKING_ETICO'],
+        HE_CON_PLAN: ['HE_CON_PLAN', 'HE_CON _PLAN', 'DATOS_PATCHING'],
+        HE_PLANIFICADO: ['HE_PLANIFICADO', 'DATOS_HE_PLANIFICADO']
+      };
+      for (const key of aliases[tableName] || [tableName]) {
+        if (Array.isArray(savedTables[key])) return savedTables[key];
+      }
+      return null;
+    }
+    async function persistInternalTables(tableNames = INTERNAL_TABLE_NAMES) {
+      await Promise.all(tableNames.map((name) => persistInternalTable(name)));
+      if (tableNames.includes('DATO_APM')) await persistInternalMetadata('DATO_APM_COLUMNS', DATO_APM_COLUMNS);
+    }
+    async function restoreInternalTables() {
+      let legacyText = null;
+      let legacyTables = {};
+      try {
+        legacyText = localStorage.getItem(INTERNAL_TABLES_STORAGE_KEY);
+        if (legacyText) legacyTables = JSON.parse(legacyText);
+      } catch (error) {
+        showToast(`No se pudo leer la copia anterior de las tablas: ${error.message || 'error de almacenamiento'}`);
+      }
+      try {
+        const database = await openInternalDatabase();
+        const migrationMarker = await readInternalStore(database, INTERNAL_METADATA_STORE, 'legacyMigrationComplete');
+        const shouldMigrateLegacy = !migrationMarker?.value && Boolean(legacyText);
+        const tablesToMigrate = [];
+        let migrateColumns = false;
+        internalPersistenceSuspended++;
+        try {
+          for (const tableName of INTERNAL_TABLE_NAMES) {
+            const storedRows = await readInternalStore(database, tableName);
+            const legacyRows = shouldMigrateLegacy ? getLegacyTableRows(legacyTables, tableName) : null;
+            const useLegacyRows = storedRows.length === 0 && Array.isArray(legacyRows);
+            const rows = useLegacyRows ? legacyRows : storedRows;
+            replaceTableContents(internalTables.get(tableName), rows, false);
+            applyInternalTableSchema(tableName);
+            if (useLegacyRows) tablesToMigrate.push(tableName);
+          }
+          const savedColumns = await readInternalStore(database, INTERNAL_METADATA_STORE, 'DATO_APM_COLUMNS');
+          if (Array.isArray(savedColumns?.value)) DATO_APM_COLUMNS = savedColumns.value;
+          else if (shouldMigrateLegacy && Array.isArray(legacyTables.DATO_APM_COLUMNS)) {
+            DATO_APM_COLUMNS = legacyTables.DATO_APM_COLUMNS;
+            migrateColumns = true;
+          }
+        } finally {
+          internalPersistenceSuspended--;
+        }
+        if (shouldMigrateLegacy) {
+          await Promise.all(tablesToMigrate.map((name) => persistInternalTable(name)));
+          if (migrateColumns) await persistInternalMetadata('DATO_APM_COLUMNS', DATO_APM_COLUMNS);
+          await persistInternalMetadata('legacyMigrationComplete', true);
+          try { localStorage.removeItem(INTERNAL_TABLES_STORAGE_KEY); } catch { showToast('La copia anterior permanece guardada porque el navegador no permitió eliminarla.'); }
+        }
+        if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+      } catch (error) {
+        if (legacyText) {
+          internalPersistenceSuspended++;
+          try {
+            INTERNAL_TABLE_NAMES.forEach((name) => {
+              const rows = getLegacyTableRows(legacyTables, name);
+              if (rows) {
+                replaceTableContents(internalTables.get(name), rows, false);
+                applyInternalTableSchema(name);
+              }
+            });
+            if (Array.isArray(legacyTables.DATO_APM_COLUMNS)) DATO_APM_COLUMNS = legacyTables.DATO_APM_COLUMNS;
+          } finally {
+            internalPersistenceSuspended--;
+          }
+        }
+        showToast(storageErrorMessage(error));
+      }
+      window.DATO_APM = DATO_APM;
+      window.HE_SIN_PLAN = HE_SIN_PLAN;
+      window.HE_CON_PLAN = HE_CON_PLAN;
+      window.HE_PLANIFICADO = HE_PLANIFICADO;
+      window.DATOS_PATCHING_OP_SOFT = DATOS_PATCHING_OP_SOFT;
+      window.DATOS_PATCHING_DECVSECOPS = DATOS_PATCHING_DECVSECOPS;
+      window.DATOS_AUDITORIA_KPMG_ICART = DATOS_AUDITORIA_KPMG_ICART;
+      window.DATOS_AUDITORIA_IMP_ICART = DATOS_AUDITORIA_IMP_ICART;
+      window.DATOS_AUDITORIA_INTERNA = DATOS_AUDITORIA_INTERNA;
+      window.PNE_USUARIO = PNE_USUARIO;
+    }
+    function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])); }
+    // El reporte usa la última carga guardada en DATO_APM y solo sus columnas importadas.
+    function formatReportValue(value) {
+      if (value === null || value === undefined || value === '') return '-';
+      if (value instanceof Date) return `${String(value.getDate()).padStart(2, '0')}/${String(value.getMonth() + 1).padStart(2, '0')}/${value.getFullYear()}`;
+      if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)) {
+        const [year, month, day] = value.slice(0, 10).split('-');
+        return `${day}/${month}/${year}`;
+      }
+      return String(value);
+    }
+    function renderApmTable(container, rows, columns, highlightedColumns = []) {
+      const highlightedHeaders = new Set(highlightedColumns.map(normalizeHeader));
+      const orderedColumns = columns.filter((column) => normalizeHeader(column) === 'system manager')
+        .concat(['digital object code', 'nombre', 'country'].map((name) => columns.find((column) => normalizeHeader(column) === name)).filter(Boolean))
+        .concat(columns.filter((column) => !['system manager', 'digital object code', 'nombre', 'country'].includes(normalizeHeader(column))));
+      container.innerHTML = `<table><thead><tr>${orderedColumns.map((column) => `<th class="${highlightedHeaders.has(normalizeHeader(column)) ? 'filter-match' : ''}">${escapeHtml(column)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${orderedColumns.map((column) => {
+        const value = row[column];
+        const highlightClass = highlightedHeaders.has(normalizeHeader(column)) ? ' class="filter-match"' : '';
+        if (normalizeHeader(column) === 'estado' && value !== null && value !== undefined && value !== '') {
+          const stateClass = normalizeHeader(value) === 'activo' ? 'green' : normalizeHeader(value) === 'en revision' ? 'amber' : '';
+          return `<td${highlightClass}>${stateClass ? `<span class="tag ${stateClass}">${escapeHtml(formatReportValue(value))}</span>` : escapeHtml(formatReportValue(value))}</td>`;
+        }
+        return `<td${highlightClass}>${escapeHtml(formatReportValue(value))}</td>`;
+      }).join('')}</tr>`).join('')}</tbody></table>`;
+      container.hidden = rows.length === 0;
+    }
+    function renderApmData(importedColumns) {
+      const panel = document.querySelector('#apmDataPanel');
+      document.querySelector('#apmDataSummary').textContent = `${DATO_APM.length} fila(s) cargada(s) · ${importedColumns.length} columna(s) importada(s).`;
+      renderApmTable(document.querySelector('#apmDataTable'), DATO_APM, importedColumns);
+      panel.hidden = false;
+    }
+    function renderHeSinPlanData() {
+      const panel = document.querySelector('#heSinPlanDataPanel');
+      const columnsInData = [...new Set(HE_SIN_PLAN.flatMap((row) => Object.keys(row)))];
+      const columns = HE_SIN_PLAN_FIELDS.filter((field) => columnsInData.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columnsInData.filter((column) => !HE_SIN_PLAN_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      document.querySelector('#heSinPlanDataSummary').textContent = `${HE_SIN_PLAN.length} fila(s) cargada(s) · ${columns.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#heSinPlanDataTable'), HE_SIN_PLAN, columns);
+      panel.hidden = false;
+    }
+    function renderHeConPlanData() {
+      const panel = document.querySelector('#heConPlanDataPanel');
+      const columnsInData = [...new Set(HE_CON_PLAN.flatMap((row) => Object.keys(row)))];
+      const columns = HE_CON_PLAN_FIELDS.filter((field) => columnsInData.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columnsInData.filter((column) => !HE_CON_PLAN_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      document.querySelector('#heConPlanDataSummary').textContent = `${HE_CON_PLAN.length} fila(s) cargada(s) · ${columns.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#heConPlanDataTable'), HE_CON_PLAN, columns);
+      panel.hidden = false;
+    }
+    function renderHePlanificadoData() {
+      const panel = document.querySelector('#hePlanificadoDataPanel');
+      const columnsInData = [...new Set(HE_PLANIFICADO.flatMap((row) => Object.keys(row)))];
+      const columns = HE_PLANIFICADO_FIELDS.filter((field) => columnsInData.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columnsInData.filter((column) => !HE_PLANIFICADO_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      document.querySelector('#hePlanificadoDataSummary').textContent = `${HE_PLANIFICADO.length} fila(s) cargada(s) · ${columns.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#hePlanificadoDataTable'), HE_PLANIFICADO, columns);
+      panel.hidden = false;
+    }
+    function renderPatchingOpSoftData() {
+      const panel = document.querySelector('#patchingOpSoftDataPanel');
+      const columnsInData = [...new Set(DATOS_PATCHING_OP_SOFT.flatMap((row) => Object.keys(row)))];
+      const columns = DATOS_PATCHING_OP_SOFT_FIELDS.filter((field) => columnsInData.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columnsInData.filter((column) => !DATOS_PATCHING_OP_SOFT_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      document.querySelector('#patchingOpSoftDataSummary').textContent = `${DATOS_PATCHING_OP_SOFT.length} fila(s) cargada(s) · ${columns.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#patchingOpSoftDataTable'), DATOS_PATCHING_OP_SOFT, columns);
+      panel.hidden = false;
+    }
+    function renderKpmgIcartData() {
+      const panel = document.querySelector('#kpmgIcartDataPanel');
+      const columnsInData = [...new Set(DATOS_AUDITORIA_KPMG_ICART.flatMap((row) => Object.keys(row)))];
+      const columns = DATOS_AUDITORIA_KPMG_ICART_FIELDS.filter((field) => columnsInData.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columnsInData.filter((column) => !DATOS_AUDITORIA_KPMG_ICART_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      document.querySelector('#kpmgIcartDataSummary').textContent = `${DATOS_AUDITORIA_KPMG_ICART.length} fila(s) cargada(s) · ${columns.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#kpmgIcartDataTable'), DATOS_AUDITORIA_KPMG_ICART, columns);
+      panel.hidden = false;
+    }
+    function renderImpIcartData() {
+      const panel = document.querySelector('#impIcartDataPanel');
+      const columnsInData = [...new Set(DATOS_AUDITORIA_IMP_ICART.flatMap((row) => Object.keys(row)))];
+      const columns = DATOS_AUDITORIA_IMP_ICART_FIELDS.filter((field) => columnsInData.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columnsInData.filter((column) => !DATOS_AUDITORIA_IMP_ICART_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      document.querySelector('#impIcartDataSummary').textContent = `${DATOS_AUDITORIA_IMP_ICART.length} fila(s) cargada(s) · ${columns.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#impIcartDataTable'), DATOS_AUDITORIA_IMP_ICART, columns);
+      panel.hidden = false;
+    }
+    function findApplicationField(row, filterName) {
+      const normalizedFilter = normalizeHeader(filterName);
+      return Object.keys(row).find((column) => normalizeHeader(column) === normalizedFilter)
+        || Object.keys(row).find((column) => normalizeHeader(column).includes(normalizedFilter));
+    }
+    function refreshCountryOptions() {
+      const select = document.querySelector('#filterCountry');
+      if (!select) return;
+      const selectedCountry = select.value;
+      const countryField = DATO_APM.length ? findApplicationField(DATO_APM[0], 'country') : null;
+      const values = DATO_APM.map((row) => row[countryField]).filter((value) => value !== null && value !== undefined && String(value).trim() !== '');
+      const uniqueCountries = new Map();
+      values.filter((value) => !esRegional(value)).forEach((value) => {
+        const key = normalizeHeader(value);
+        if (!uniqueCountries.has(key)) uniqueCountries.set(key, String(value).trim());
+      });
+      const countries = [...uniqueCountries.values()].sort((left, right) => left.localeCompare(right));
+      if (values.some(esRegional)) countries.push('Regional');
+      select.innerHTML = '<option value="">Todos los países</option>' + countries.map((country) => `<option value="${escapeHtml(country)}">${escapeHtml(country)}</option>`).join('');
+      if (countries.includes(selectedCountry)) select.value = selectedCountry;
+    }
+    const REGIONAL_OPTION = 'regional';
+    function esRegional(value) {
+      const normalized = normalizeHeader(value);
+      return normalized !== '' && normalized.includes(',');
+    }
+    // Los países compuestos solo coinciden con "Regional", para no duplicar conteos con cada país individual.
+    function matchesCountryFilter(value, selectedCountry) {
+      if (!selectedCountry) return true;
+      if (selectedCountry === REGIONAL_OPTION) return esRegional(value);
+      return normalizeHeader(value) === selectedCountry;
+    }
+    function renderApplicationResults(rows, highlightedColumns = [], emptyMessage = null) {
+      const panel = document.querySelector('#applicationsResultsTable').closest('.panel.results');
+      panel.hidden = false;
+      const count = rows.length;
+      document.querySelector('#applicationsCount').textContent = `${count} ${count === 1 ? 'aplicación encontrada' : 'aplicaciones encontradas'}`;
+      const message = document.querySelector('#applicationsEmpty');
+      const table = document.querySelector('#applicationsResultsTable');
+      if (!count) {
+        message.textContent = DATO_APM.length ? (emptyMessage || 'No se encontraron aplicaciones con los criterios ingresados') : 'No hay datos disponibles en DATOS_APM.';
+        message.hidden = false;
+        table.hidden = true;
+        table.innerHTML = '';
+        return;
+      }
+      message.hidden = true;
+      renderApmTable(table, rows, Object.keys(rows[0]), highlightedColumns);
+    }
+    function clearHeSinPlanMatches() {
+      const panel = document.querySelector('#heSinPlanMatchesPanel');
+      document.querySelector('#heSinPlanMatchesTable').innerHTML = '';
+      document.querySelector('#heSinPlanMatchesTable').hidden = true;
+      document.querySelector('#heSinPlanMatchesEmpty').hidden = true;
+      panel.hidden = true;
+    }
+    function clearHeConPlanMatches() {
+      const panel = document.querySelector('#heConPlanMatchesPanel');
+      document.querySelector('#heConPlanMatchesTable').innerHTML = '';
+      document.querySelector('#heConPlanMatchesTable').hidden = true;
+      document.querySelector('#heConPlanMatchesEmpty').hidden = true;
+      panel.hidden = true;
+    }
+    function clearHePlanificadoMatches() {
+      const panel = document.querySelector('#hePlanificadoMatchesPanel');
+      document.querySelector('#hePlanificadoMatchesTable').innerHTML = '';
+      document.querySelector('#hePlanificadoMatchesTable').hidden = true;
+      document.querySelector('#hePlanificadoMatchesEmpty').hidden = true;
+      panel.hidden = true;
+    }
+    function clearPatchingOpSoftMatches() {
+      const panel = document.querySelector('#patchingOpSoftMatchesPanel');
+      document.querySelector('#patchingOpSoftMatchesTable').innerHTML = '';
+      document.querySelector('#patchingOpSoftMatchesTable').hidden = true;
+      document.querySelector('#patchingOpSoftMatchesEmpty').hidden = true;
+      panel.hidden = true;
+    }
+    function clearKpmgIcartMatches() {
+      const panel = document.querySelector('#kpmgIcartMatchesPanel');
+      document.querySelector('#kpmgIcartMatchesTable').innerHTML = '';
+      document.querySelector('#kpmgIcartMatchesTable').hidden = true;
+      document.querySelector('#kpmgIcartMatchesEmpty').hidden = true;
+      panel.hidden = true;
+    }
+    function clearImpIcartMatches() {
+      const panel = document.querySelector('#impIcartMatchesPanel');
+      document.querySelector('#impIcartMatchesTable').innerHTML = '';
+      document.querySelector('#impIcartMatchesTable').hidden = true;
+      document.querySelector('#impIcartMatchesEmpty').hidden = true;
+      panel.hidden = true;
+    }
+    function clearComplianceSummary() {
+      document.querySelector('#complianceSummaryList').innerHTML = '';
+      document.querySelector('#complianceSummaryPanel').hidden = true;
+    }
+    function countRelatedRecords(applicationRows, records, applicationCodeColumn = 'APM_ApplicationCode') {
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const applicationCodeField = records.length ? findApplicationField(records[0], applicationCodeColumn) : null;
+      return applicationCodeField
+        ? records.filter((row) => codes.has(normalizeHeader(row[applicationCodeField]))).length
+        : 0;
+    }
+    function findIcartApplicationMatches(applicationRows, records) {
+      const codes = [...new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean))].sort((left, right) => right.length - left.length || left.localeCompare(right));
+      const applicationField = records.length
+        ? findApplicationField(records[0], 'Application')
+        : null;
+      if (!applicationField) return [];
+      return records.map((row) => {
+        const application = normalizeHeader(row[applicationField]);
+        const matchingCode = codes.find((code) => application.includes(code));
+        return matchingCode ? { row, matchingCode } : null;
+      }).filter(Boolean).sort((left, right) => left.matchingCode.localeCompare(right.matchingCode));
+    }
+    function findKpmgIcartMatches(applicationRows) {
+      return findIcartApplicationMatches(applicationRows, DATOS_AUDITORIA_KPMG_ICART);
+    }
+    function renderComplianceSummary(applicationRows) {
+      const reports = [
+        { title: 'Aplicaciones registradas', count: applicationRows.length, historyType: 'Datos de APM', reportId: 'applicationsReportPanel' },
+        { title: 'H.E planificado a ejecutar relacionado', count: countRelatedRecords(applicationRows, HE_PLANIFICADO), historyType: 'H.E planificado a ejecutar', reportId: 'hePlanificadoMatchesPanel' },
+        { title: 'Vulnerabilidades H.E con plan relacionadas', count: countRelatedRecords(applicationRows, HE_CON_PLAN), historyType: 'Datos patching', reportId: 'heConPlanMatchesPanel' },
+        { title: 'Vulnerabilidades H.E sin plan relacionadas', count: countRelatedRecords(applicationRows, HE_SIN_PLAN), historyType: 'Datos Hacking Etico', reportId: 'heSinPlanMatchesPanel' },
+        { title: 'Patching Program OP Soft relacionado', count: countRelatedRecords(applicationRows, DATOS_PATCHING_OP_SOFT, 'APM Code'), historyType: 'Patching Program OP Soft', reportId: 'patchingOpSoftMatchesPanel' },
+        { title: 'Auditoría KPMG ICART relacionada', count: findKpmgIcartMatches(applicationRows).length, historyType: 'Auditoria KPMG ICART', reportId: 'kpmgIcartMatchesPanel' },
+        { title: 'Auditoría IMP ICART relacionada', count: findIcartApplicationMatches(applicationRows, DATOS_AUDITORIA_IMP_ICART).length, historyType: 'Auditoria IMP ICART', reportId: 'impIcartMatchesPanel' },
+        { title: 'PNE A2A Robot relacionado', count: findPneUsuarioMatches(applicationRows).length, historyType: 'PNE A2A Robot', reportId: 'pneUsuarioMatchesPanel' }
+      ];
+      document.querySelector('#complianceSummaryList').innerHTML = '<div class="compliance-summary-header"><span>Reporte</span><span>Registros</span><span>Actualizado el</span><span>Acción</span></div>' + reports.map(({ title, count, historyType, reportId }) => {
+        const latestLoad = Historico_cargas.filter((record) => record['Tipo de información'] === historyType)
+          .reduce((latest, record) => {
+            const date = new Date(record['Fecha ultima carga']);
+            return !Number.isNaN(date.getTime()) && (!latest || date > latest) ? date : latest;
+          }, null);
+        const updatedAt = latestLoad ? formatReportValue(latestLoad) : 'Sin cargas';
+        const actionLink = reportId && document.getElementById(reportId)
+          ? `<a class="compliance-summary-link" href="#${escapeHtml(reportId)}">Ir</a>`
+          : '';
+        return `<div class="compliance-summary-row"><span>${escapeHtml(title)}</span><strong>${count} ${count === 1 ? 'registro' : 'registros'}</strong><span class="compliance-summary-date">${escapeHtml(updatedAt)}</span>${actionLink}</div>`;
+      }).join('');
+      document.querySelector('#complianceSummaryPanel').hidden = false;
+    }
+    function renderHeSinPlanMatches(applicationRows) {
+      const panel = document.querySelector('#heSinPlanMatchesPanel');
+      const status = document.querySelector('#heSinPlanMatchesEmpty');
+      const table = document.querySelector('#heSinPlanMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const applicationCodeField = HE_SIN_PLAN.length ? findApplicationField(HE_SIN_PLAN[0], 'APM_ApplicationCode') : null;
+      const matchingRows = applicationCodeField
+        ? HE_SIN_PLAN.filter((row) => codes.has(normalizeHeader(row[applicationCodeField])))
+        : [];
+      const groupedRows = applicationCodeField
+        ? [...matchingRows].sort((left, right) => normalizeHeader(left[applicationCodeField]).localeCompare(normalizeHeader(right[applicationCodeField])))
+        : matchingRows;
+      const columns = [...new Set(HE_SIN_PLAN.flatMap((row) => Object.keys(row)))];
+      const orderedColumns = HE_SIN_PLAN_FIELDS.filter((field) => columns.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columns.filter((column) => !HE_SIN_PLAN_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))))
+        .filter((column) => normalizeHeader(column) !== 'sys id team');
+      panel.hidden = false;
+      document.querySelector('#heSinPlanMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchingRows.length} registro(s) HE encontrados.`;
+      if (!matchingRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de HE_SIN_PLAN para los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, groupedRows, orderedColumns, ['APM_ApplicationCode']);
+    }
+    function renderHeConPlanMatches(applicationRows) {
+      const panel = document.querySelector('#heConPlanMatchesPanel');
+      const status = document.querySelector('#heConPlanMatchesEmpty');
+      const table = document.querySelector('#heConPlanMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const applicationCodeField = HE_CON_PLAN.length ? findApplicationField(HE_CON_PLAN[0], 'APM_ApplicationCode') : null;
+      const matchingRows = applicationCodeField
+        ? HE_CON_PLAN.filter((row) => codes.has(normalizeHeader(row[applicationCodeField])))
+        : [];
+      const groupedRows = applicationCodeField
+        ? [...matchingRows].sort((left, right) => normalizeHeader(left[applicationCodeField]).localeCompare(normalizeHeader(right[applicationCodeField])))
+        : matchingRows;
+      const columns = [...new Set(HE_CON_PLAN.flatMap((row) => Object.keys(row)))];
+      const orderedColumns = HE_CON_PLAN_FIELDS.filter((field) => columns.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columns.filter((column) => !HE_CON_PLAN_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))))
+        .filter((column) => normalizeHeader(column) !== 'sys id team');
+      panel.hidden = false;
+      document.querySelector('#heConPlanMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchingRows.length} registro(s) HE encontrados.`;
+      if (!matchingRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de HE_CON_PLAN para los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, groupedRows, orderedColumns, ['APM_ApplicationCode']);
+    }
+    function renderHePlanificadoMatches(applicationRows) {
+      const panel = document.querySelector('#hePlanificadoMatchesPanel');
+      const status = document.querySelector('#hePlanificadoMatchesEmpty');
+      const table = document.querySelector('#hePlanificadoMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const applicationCodeField = HE_PLANIFICADO.length ? findApplicationField(HE_PLANIFICADO[0], 'APM_ApplicationCode') : null;
+      const matchingRows = applicationCodeField
+        ? HE_PLANIFICADO.filter((row) => codes.has(normalizeHeader(row[applicationCodeField])))
+        : [];
+      const groupedRows = applicationCodeField
+        ? [...matchingRows].sort((left, right) => normalizeHeader(left[applicationCodeField]).localeCompare(normalizeHeader(right[applicationCodeField])))
+        : matchingRows;
+      const columns = [...new Set(HE_PLANIFICADO.flatMap((row) => Object.keys(row)))];
+      const orderedColumns = HE_PLANIFICADO_FIELDS.filter((field) => columns.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columns.filter((column) => !HE_PLANIFICADO_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))))
+        .filter((column) => normalizeHeader(column) !== 'sys id team');
+      panel.hidden = false;
+      document.querySelector('#hePlanificadoMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchingRows.length} registro(s) encontrados.`;
+      if (!matchingRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de HE_PLANIFICADO para los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, groupedRows, orderedColumns, ['APM_ApplicationCode']);
+    }
+    function renderPatchingOpSoftMatches(applicationRows) {
+      const panel = document.querySelector('#patchingOpSoftMatchesPanel');
+      const status = document.querySelector('#patchingOpSoftMatchesEmpty');
+      const table = document.querySelector('#patchingOpSoftMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const applicationCodeField = DATOS_PATCHING_OP_SOFT.length ? findApplicationField(DATOS_PATCHING_OP_SOFT[0], 'APM Code') : null;
+      const matchingRows = applicationCodeField
+        ? DATOS_PATCHING_OP_SOFT.filter((row) => codes.has(normalizeHeader(row[applicationCodeField])))
+        : [];
+      const groupedRows = applicationCodeField
+        ? [...matchingRows].sort((left, right) => normalizeHeader(left[applicationCodeField]).localeCompare(normalizeHeader(right[applicationCodeField])))
+        : matchingRows;
+      const columns = [...new Set(DATOS_PATCHING_OP_SOFT.flatMap((row) => Object.keys(row)))];
+      const orderedColumns = DATOS_PATCHING_OP_SOFT_FIELDS.filter((field) => columns.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columns.filter((column) => !DATOS_PATCHING_OP_SOFT_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))));
+      panel.hidden = false;
+      document.querySelector('#patchingOpSoftMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchingRows.length} registro(s) encontrados.`;
+      if (!matchingRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de DATOS_PATCHING_OP_SOFT para los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, groupedRows, orderedColumns, ['APM Code']);
+    }
+    function renderKpmgIcartMatches(applicationRows) {
+      const panel = document.querySelector('#kpmgIcartMatchesPanel');
+      const status = document.querySelector('#kpmgIcartMatchesEmpty');
+      const table = document.querySelector('#kpmgIcartMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const groupedMatches = findKpmgIcartMatches(applicationRows);
+      const matchedRows = groupedMatches.map(({ row }) => row);
+      const columns = [...new Set(DATOS_AUDITORIA_KPMG_ICART.flatMap((row) => Object.keys(row)))];
+      const orderedColumns = DATOS_AUDITORIA_KPMG_ICART_FIELDS.filter((field) => columns.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columns.filter((column) => !DATOS_AUDITORIA_KPMG_ICART_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))))
+        .filter((column) => normalizeHeader(column) !== 'additional comments');
+      panel.hidden = false;
+      document.querySelector('#kpmgIcartMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchedRows.length} registro(s) encontrados.`;
+      if (!matchedRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de DATOS_AUDITORIA_KPMG_ICART cuyo campo Application incluya los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, matchedRows, orderedColumns, ['Application']);
+    }
+    function renderImpIcartMatches(applicationRows) {
+      const panel = document.querySelector('#impIcartMatchesPanel');
+      const status = document.querySelector('#impIcartMatchesEmpty');
+      const table = document.querySelector('#impIcartMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const groupedMatches = findIcartApplicationMatches(applicationRows, DATOS_AUDITORIA_IMP_ICART);
+      const matchedRows = groupedMatches.map(({ row }) => row);
+      const columns = [...new Set(DATOS_AUDITORIA_IMP_ICART.flatMap((row) => Object.keys(row)))];
+      const orderedColumns = DATOS_AUDITORIA_IMP_ICART_FIELDS.filter((field) => columns.some((column) => normalizeHeader(column) === normalizeHeader(field)))
+        .concat(columns.filter((column) => !DATOS_AUDITORIA_IMP_ICART_FIELDS.some((field) => normalizeHeader(column) === normalizeHeader(field))))
+        .filter((column) => normalizeHeader(column) !== 'additional comments');
+      panel.hidden = false;
+      document.querySelector('#impIcartMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchedRows.length} registro(s) encontrados.`;
+      if (!matchedRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de DATOS_AUDITORIA_IMP_ICART cuyo campo Application incluya los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, matchedRows, orderedColumns, ['Application']);
+    }
+    const PNE_EXCLUDED_STATUSES = ['deleted', 'compliant'];
+    // Registros PNE_USUARIO de los códigos consultados, sin STATUS Deleted/Compliant y agrupados por APM CODE.
+    function findPneUsuarioMatches(applicationRows) {
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      return PNE_USUARIO
+        .filter((row) => codes.has(normalizeHeader(row['APM CODE'])) && !PNE_EXCLUDED_STATUSES.includes(normalizeHeader(row.STATUS)))
+        .sort((left, right) => normalizeHeader(left['APM CODE']).localeCompare(normalizeHeader(right['APM CODE'])));
+    }
+    function clearPneUsuarioMatches() {
+      document.querySelector('#pneUsuarioMatchesTable').innerHTML = '';
+      document.querySelector('#pneUsuarioMatchesTable').hidden = true;
+      document.querySelector('#pneUsuarioMatchesEmpty').hidden = true;
+      document.querySelector('#pneUsuarioMatchesPanel').hidden = true;
+    }
+    function renderPneUsuarioMatches(applicationRows) {
+      const panel = document.querySelector('#pneUsuarioMatchesPanel');
+      const status = document.querySelector('#pneUsuarioMatchesEmpty');
+      const table = document.querySelector('#pneUsuarioMatchesTable');
+      const codes = new Set(applicationRows.map((row) => {
+        const codeField = findApplicationField(row, 'digital object code');
+        return codeField ? normalizeHeader(row[codeField]) : '';
+      }).filter(Boolean));
+      const matchingRows = findPneUsuarioMatches(applicationRows);
+      panel.hidden = false;
+      document.querySelector('#pneUsuarioMatchesSummary').textContent = `${codes.size} código(s) único(s) consultado(s) · ${matchingRows.length} registro(s) encontrados.`;
+      if (!matchingRows.length) {
+        table.innerHTML = '';
+        table.hidden = true;
+        status.textContent = 'No se encontraron registros de PNE_USUARIO para los Digital Object Code encontrados.';
+        status.hidden = false;
+        return;
+      }
+      status.hidden = true;
+      renderApmTable(table, matchingRows, PNE_USUARIO_FIELDS, ['APM CODE', 'STATUS']);
+    }
+    function clearApplicationResults() {
+      const table = document.querySelector('#applicationsResultsTable');
+      table.innerHTML = '';
+      table.hidden = true;
+      document.querySelector('#applicationsEmpty').hidden = true;
+      document.querySelector('#applicationsCount').textContent = '0 aplicaciones encontradas';
+      table.closest('.panel.results').hidden = true;
+      clearComplianceSummary();
+      clearHePlanificadoMatches();
+      clearHeConPlanMatches();
+      clearHeSinPlanMatches();
+      clearPatchingOpSoftMatches();
+      clearKpmgIcartMatches();
+      clearImpIcartMatches();
+      clearPneUsuarioMatches();
+    }
+    const EXCLUDED_APPLICATION_STATES = ['retired', 'cancelled'];
+    const EXCLUDED_MANAGED_BY = 'bsn initiative managed by bsn';
+    function isExcludedApplication(row) {
+      const stateColumn = findApplicationField(row, 'estado');
+      const managedByColumn = findApplicationField(row, 'managed by');
+      return (stateColumn && EXCLUDED_APPLICATION_STATES.includes(normalizeHeader(row[stateColumn])))
+        || (managedByColumn && normalizeHeader(row[managedByColumn]) === EXCLUDED_MANAGED_BY);
+    }
+    function searchApplications() {
+      const textFilters = [...document.querySelectorAll('#applicationFilters [data-filter]')]
+        .map((input) => ({ field: input.dataset.filter, value: normalizeHeader(input.value) }))
+        .filter((filter) => filter.value);
+      const selectedCountry = normalizeHeader(document.querySelector('#filterCountry').value);
+      if (!textFilters.length && !selectedCountry) {
+        clearApplicationResults();
+        const resultsPanel = document.querySelector('#applicationsResultsTable').closest('.panel.results');
+        resultsPanel.hidden = false;
+        document.querySelector('#applicationsEmpty').textContent = 'Ingresa un criterio de busqueda';
+        document.querySelector('#applicationsEmpty').hidden = false;
+        return;
+      }
+      const highlightedColumns = DATO_APM.length
+        ? textFilters.map(({ field }) => findApplicationField(DATO_APM[0], field)).filter(Boolean)
+        : [];
+      const countryColumn = DATO_APM.length && selectedCountry ? findApplicationField(DATO_APM[0], 'country') : null;
+      if (countryColumn) highlightedColumns.push(countryColumn);
+      const results = DATO_APM.filter((row) => !isExcludedApplication(row) && textFilters.every(({ field, value }) => {
+        const column = findApplicationField(row, field);
+        return column && normalizeHeader(row[column]).includes(value);
+      }) && matchesCountryFilter(row[findApplicationField(row, 'country')], selectedCountry));
+      renderApplicationResults(results, highlightedColumns, selectedCountry ? 'Sin registros para la selección.' : null);
+      if (results.length) {
+        renderHePlanificadoMatches(results);
+        renderHeConPlanMatches(results);
+        renderHeSinPlanMatches(results);
+        renderPatchingOpSoftMatches(results);
+        renderKpmgIcartMatches(results);
+        renderImpIcartMatches(results);
+        renderPneUsuarioMatches(results);
+      } else {
+        clearComplianceSummary();
+        clearHePlanificadoMatches();
+        clearHeConPlanMatches();
+        clearHeSinPlanMatches();
+        clearPatchingOpSoftMatches();
+        clearKpmgIcartMatches();
+        clearImpIcartMatches();
+        clearPneUsuarioMatches();
+      }
+      if (results.length) renderComplianceSummary(results);
+    }
+    function formatLoadDate(date) {
+      const twoDigits = (value) => String(value).padStart(2, '0');
+      return `${twoDigits(date.getDate())}/${twoDigits(date.getMonth() + 1)}/${date.getFullYear()} – ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}:${twoDigits(date.getSeconds())}`;
+    }
+    function renderLoadHistory() {
+      const panel = document.querySelector('#loadHistoryPanel');
+      const body = document.querySelector('#loadHistoryRows');
+      const sortedRecords = [...Historico_cargas].sort((left, right) => right['Fecha ultima carga'] - left['Fecha ultima carga']);
+      panel.hidden = false;
+      body.innerHTML = sortedRecords.length
+        ? sortedRecords.map((record) => `<tr><td>${escapeHtml(record['Tipo de información'])}</td><td>${escapeHtml(record.Archivo)}</td><td>${escapeHtml(formatLoadDate(record['Fecha ultima carga']))}</td><td>${escapeHtml(record.Registros)}</td><td><span class="tag green">${escapeHtml(record.Estado)}</span></td></tr>`).join('')
+        : '<tr><td colspan="5" class="load-status">Aún no hay cargas registradas.</td></tr>';
+    }
+    function restoreLoadHistory() {
+      try {
+        const savedRecords = JSON.parse(localStorage.getItem('Historico_cargas') || '[]');
+        Historico_cargas = Array.isArray(savedRecords) ? savedRecords
+          .map((record) => ({ ...record, 'Fecha ultima carga': new Date(record['Fecha ultima carga']) }))
+          .filter((record) => record['Fecha ultima carga'] instanceof Date && !Number.isNaN(record['Fecha ultima carga'].getTime())) : [];
+      } catch {
+        Historico_cargas = [];
+      }
+      window.Historico_cargas = Historico_cargas;
+    }
+    function addLoadHistory(type, fileName, recordCount) {
+      Historico_cargas.push({
+        'Tipo de información': type,
+        Archivo: fileName,
+        'Fecha ultima carga': new Date(),
+        Registros: recordCount,
+        Estado: 'Procesado'
+      });
+      window.Historico_cargas = Historico_cargas;
+      try {
+        localStorage.setItem('Historico_cargas', JSON.stringify(Historico_cargas));
+      } catch {
+        showToast('La carga se registró, pero no se pudo guardar el histórico en este navegador');
+      }
+      renderLoadHistory();
+    }
+    async function loadOtherExcel(file, type, targetTable) {
+      const tableName = internalTableNames.get(targetTable);
+      const isHeSinPlan = targetTable === HE_SIN_PLAN;
+      const isHeConPlan = targetTable === HE_CON_PLAN;
+      const isHePlanificado = targetTable === HE_PLANIFICADO;
+      const isDatosPatchingOpSoft = targetTable === DATOS_PATCHING_OP_SOFT;
+      const isDatosAuditoriaKpmgIcart = targetTable === DATOS_AUDITORIA_KPMG_ICART;
+      const isDatosAuditoriaImpIcart = targetTable === DATOS_AUDITORIA_IMP_ICART;
+      const heStatus = isHeSinPlan ? document.querySelector('#heSinPlanLoadStatus') : isHeConPlan ? document.querySelector('#heConPlanLoadStatus') : isHePlanificado ? document.querySelector('#hePlanificadoLoadStatus') : isDatosPatchingOpSoft ? document.querySelector('#patchingOpSoftLoadStatus') : isDatosAuditoriaKpmgIcart ? document.querySelector('#kpmgIcartLoadStatus') : isDatosAuditoriaImpIcart ? document.querySelector('#impIcartLoadStatus') : null;
+      if (heStatus) {
+        heStatus.className = 'load-status';
+        heStatus.textContent = `Procesando ${file.name}...`;
+      }
+      if (isHePlanificado) document.querySelector('#hePlanificadoDataPanel').hidden = false;
+      if (isDatosPatchingOpSoft) document.querySelector('#patchingOpSoftDataPanel').hidden = false;
+      if (isDatosAuditoriaKpmgIcart) document.querySelector('#kpmgIcartDataPanel').hidden = false;
+      if (isDatosAuditoriaImpIcart) document.querySelector('#impIcartDataPanel').hidden = false;
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const sheetName = workbook.SheetNames.find((name) => {
+          const sheet = workbook.Sheets[name];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: true });
+          return rows.some((row) => row.some((cell) => cell !== null && cell !== undefined && cell !== ''));
+        });
+        if (!sheetName) throw new Error('El Excel no contiene hojas con datos.');
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: null, raw: true });
+        const firstDataRow = rows.findIndex((row) => row.some((cell) => cell !== null && cell !== undefined && cell !== ''));
+        const headers = rows[firstDataRow].map((header, index) => String(header ?? '').trim() || `Columna ${index + 1}`);
+        const schemaFields = isHeSinPlan ? HE_SIN_PLAN_FIELDS : isHeConPlan ? HE_CON_PLAN_FIELDS : isHePlanificado ? HE_PLANIFICADO_FIELDS : isDatosPatchingOpSoft ? DATOS_PATCHING_OP_SOFT_FIELDS : isDatosAuditoriaKpmgIcart ? DATOS_AUDITORIA_KPMG_ICART_FIELDS : isDatosAuditoriaImpIcart ? DATOS_AUDITORIA_IMP_ICART_FIELDS : [];
+        const fieldsByHeader = new Map(schemaFields.map((field) => [normalizeHeader(field), field]));
+        const loadedRows = rows.slice(firstDataRow + 1)
+          .filter((row) => row.some((cell) => cell !== null && cell !== undefined && cell !== ''))
+          .map((row) => Object.fromEntries(headers.map((header, index) => {
+            const field = fieldsByHeader.get(normalizeHeader(header)) || header;
+            return [field, normalizeCell(row[index])];
+          })));
+        if (!loadedRows.length) throw new Error('El Excel no contiene registros para cargar.');
+        if (isHeSinPlan) loadedRows.forEach(ensureHeSinPlanFields);
+        if (isHeConPlan) loadedRows.forEach(ensureHeConPlanFields);
+        if (isHePlanificado) loadedRows.forEach(ensureHePlanificadoFields);
+        if (isDatosPatchingOpSoft) loadedRows.forEach(ensureDatosPatchingOpSoftFields);
+        if (isDatosAuditoriaKpmgIcart) loadedRows.forEach(ensureDatosAuditoriaKpmgIcartFields);
+        if (isDatosAuditoriaImpIcart) loadedRows.forEach(ensureDatosAuditoriaImpIcartFields);
+        const previousRows = toPlainData(targetTable);
+        replaceTableContents(targetTable, loadedRows, false);
+        try {
+          await persistInternalTable(tableName, targetTable);
+        } catch (error) {
+          replaceTableContents(targetTable, previousRows, false);
+          throw error;
+        }
+        if (isHeSinPlan) {
+          renderHeSinPlanData();
+          heStatus.className = 'load-status success';
+          heStatus.textContent = `Carga completada desde "${sheetName}". ${HE_SIN_PLAN.length} registro(s) disponibles en HE_SIN_PLAN.`;
+        } else if (isHeConPlan) {
+          renderHeConPlanData();
+          heStatus.className = 'load-status success';
+          heStatus.textContent = `Carga completada desde "${sheetName}". ${HE_CON_PLAN.length} registro(s) disponibles en HE_CON_PLAN.`;
+        } else if (isHePlanificado) {
+          renderHePlanificadoData();
+          heStatus.className = 'load-status success';
+          heStatus.textContent = `Carga completada desde "${sheetName}". ${HE_PLANIFICADO.length} registro(s) disponibles en HE_PLANIFICADO.`;
+        } else if (isDatosPatchingOpSoft) {
+          renderPatchingOpSoftData();
+          heStatus.className = 'load-status success';
+          heStatus.textContent = `Carga completada desde "${sheetName}". ${DATOS_PATCHING_OP_SOFT.length} registro(s) disponibles en DATOS_PATCHING_OP_SOFT.`;
+        } else if (isDatosAuditoriaKpmgIcart) {
+          renderKpmgIcartData();
+          heStatus.className = 'load-status success';
+          heStatus.textContent = `Carga completada desde "${sheetName}". ${DATOS_AUDITORIA_KPMG_ICART.length} registro(s) disponibles en DATOS_AUDITORIA_KPMG_ICART.`;
+        } else if (isDatosAuditoriaImpIcart) {
+          renderImpIcartData();
+          heStatus.className = 'load-status success';
+          heStatus.textContent = `Carga completada desde "${sheetName}". ${DATOS_AUDITORIA_IMP_ICART.length} registro(s) disponibles en DATOS_AUDITORIA_IMP_ICART.`;
+        }
+        const recordCount = loadedRows.length;
+        addLoadHistory(type, file.name, recordCount);
+        showToast(`${type} cargado correctamente (${recordCount} registros)`);
+      } catch (error) {
+        if (heStatus) {
+          heStatus.className = 'load-status error';
+          heStatus.textContent = error.message || 'No se pudo procesar el archivo Excel.';
+          if (isHeSinPlan) {
+            document.querySelector('#heSinPlanDataSummary').textContent = HE_SIN_PLAN.length
+              ? `${HE_SIN_PLAN.length} fila(s) conservada(s) de la carga anterior.`
+              : 'No hay datos cargados para mostrar.';
+            document.querySelector('#heSinPlanDataPanel').hidden = false;
+          } else if (isHeConPlan) {
+            document.querySelector('#heConPlanDataSummary').textContent = HE_CON_PLAN.length
+              ? `${HE_CON_PLAN.length} fila(s) conservada(s) de la carga anterior.`
+              : 'No hay datos cargados para mostrar.';
+            document.querySelector('#heConPlanDataPanel').hidden = false;
+          } else if (isHePlanificado) {
+            document.querySelector('#hePlanificadoDataSummary').textContent = HE_PLANIFICADO.length
+              ? `${HE_PLANIFICADO.length} fila(s) conservada(s) de la carga anterior.`
+              : 'No hay datos cargados para mostrar.';
+            document.querySelector('#hePlanificadoDataPanel').hidden = false;
+          } else if (isDatosPatchingOpSoft) {
+            document.querySelector('#patchingOpSoftDataSummary').textContent = DATOS_PATCHING_OP_SOFT.length
+              ? `${DATOS_PATCHING_OP_SOFT.length} fila(s) conservada(s) de la carga anterior.`
+              : 'No hay datos cargados para mostrar.';
+            document.querySelector('#patchingOpSoftDataPanel').hidden = false;
+          } else if (isDatosAuditoriaKpmgIcart) {
+            document.querySelector('#kpmgIcartDataSummary').textContent = DATOS_AUDITORIA_KPMG_ICART.length
+              ? `${DATOS_AUDITORIA_KPMG_ICART.length} fila(s) conservada(s) de la carga anterior.`
+              : 'No hay datos cargados para mostrar.';
+            document.querySelector('#kpmgIcartDataPanel').hidden = false;
+          } else if (isDatosAuditoriaImpIcart) {
+            document.querySelector('#impIcartDataSummary').textContent = DATOS_AUDITORIA_IMP_ICART.length
+              ? `${DATOS_AUDITORIA_IMP_ICART.length} fila(s) conservada(s) de la carga anterior.`
+              : 'No hay datos cargados para mostrar.';
+            document.querySelector('#impIcartDataPanel').hidden = false;
+          }
+        }
+        showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : error.message || 'No se pudo procesar el archivo Excel');
+      }
+    }
+    async function loadApmExcel(file) {
+      const status = document.querySelector('#apmLoadStatus');
+      const panel = document.querySelector('#apmDataPanel');
+      const table = document.querySelector('#apmDataTable');
+      status.className = 'load-status';
+      status.textContent = `Procesando ${file.name}...`;
+      panel.hidden = false;
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const sheetName = workbook.SheetNames.find((name) => name.trim().toLowerCase() === 'page 1') || workbook.SheetNames.find((name) => {
+          const sheetRows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: null, raw: true });
+          return sheetRows.some((row) => row.some((cell) => cell !== null && cell !== ''));
+        });
+        if (!sheetName) throw new Error('El archivo no contiene hojas con datos.');
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: null, raw: true });
+        if (!rows.length || rows.every((row) => !row.some((cell) => cell !== null && cell !== ''))) throw new Error(`La hoja "${sheetName}" está vacía.`);
+        const headers = rows[0].map((header) => String(header ?? '').trim().replace(/\s+/g, ' '));
+        const internalColumnsByHeader = new Map(expectedApmColumns.map((column) => [normalizeHeader(column), column]));
+        const columnMappings = headers.map((header, index) => ({ header, index, column: internalColumnsByHeader.get(normalizeHeader(header)) }));
+        const compatibleColumns = columnMappings.filter((mapping) => mapping.column);
+        const importedColumns = [...new Set(compatibleColumns.map((mapping) => mapping.column))];
+        const ignoredColumns = columnMappings.filter((mapping) => !mapping.column).map((mapping) => mapping.header || '(sin encabezado)');
+        if (!importedColumns.length) {
+          throw new Error('No se encontraron columnas compatibles con la tabla interna. No se cargaron datos.');
+        }
+        const loadedRows = rows.slice(1)
+          .filter((row) => row.some((cell) => cell !== null && cell !== undefined && cell !== ''))
+          .map((row) => {
+            const record = Object.fromEntries(expectedApmColumns.map((column) => [column, null]));
+            compatibleColumns.forEach(({ index, column }) => { record[column] = normalizeCell(row[index]); });
+            return record;
+          });
+        if (!loadedRows.length) {
+          status.className = 'load-status error';
+          status.textContent = 'El archivo contiene columnas compatibles, pero no hay filas con datos para mostrar. No se cargó ningún registro.';
+          showToast('El Excel no contiene filas con datos');
+          return;
+        }
+        const previousRows = toPlainData(DATO_APM);
+        const previousColumns = DATO_APM_COLUMNS;
+        replaceTableContents(DATO_APM, loadedRows, false);
+        DATO_APM_COLUMNS = importedColumns;
+        window.DATO_APM = DATO_APM;
+        try {
+          await persistInternalTable('DATO_APM', DATO_APM, { key: 'DATO_APM_COLUMNS', value: DATO_APM_COLUMNS });
+        } catch (error) {
+          replaceTableContents(DATO_APM, previousRows, false);
+          DATO_APM_COLUMNS = previousColumns;
+          throw error;
+        }
+        renderApmData(importedColumns);
+        refreshCountryOptions();
+        clearApplicationResults();
+        addLoadHistory('Datos de APM', file.name, DATO_APM.length);
+        status.className = 'load-status success';
+        status.textContent = `Carga completada desde "${sheetName}". Columnas ignoradas: ${ignoredColumns.length ? ignoredColumns.join(', ') : 'ninguna'}.`;
+        showToast('Información del APM cargada correctamente');
+      } catch (error) {
+        status.className = 'load-status error';
+        status.textContent = error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : error.message || 'No fue posible leer el archivo Excel.';
+        showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : 'No se pudo cargar el archivo Excel');
+      }
+    }
+    async function loadPneUsuarioExcel(file) {
+      const status = document.querySelector('#pneUsuarioLoadStatus');
+      status.className = 'load-status';
+      status.textContent = `Procesando ${file.name}...`;
+      document.querySelector('#pneUsuarioDataPanel').hidden = false;
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const sheetName = workbook.SheetNames.find((name) => name.trim().toLowerCase() === 'page 1') || workbook.SheetNames.find((name) => {
+          const sheetRows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: null, raw: true });
+          return sheetRows.some((row) => row.some((cell) => cell !== null && cell !== ''));
+        });
+        if (!sheetName) throw new Error('El archivo no contiene hojas con datos.');
+        const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: null, raw: true });
+        if (!rows.length || rows.every((row) => !row.some((cell) => cell !== null && cell !== ''))) throw new Error(`La hoja "${sheetName}" está vacía.`);
+        const headers = rows[0].map((header) => String(header ?? '').trim().replace(/\s+/g, ' '));
+        const internalColumnsByHeader = new Map(PNE_USUARIO_FIELDS.map((column) => [normalizeHeader(column), column]));
+        const columnMappings = headers.map((header, index) => ({ header, index, column: internalColumnsByHeader.get(normalizeHeader(header)) }));
+        const compatibleColumns = columnMappings.filter((mapping) => mapping.column);
+        const ignoredColumns = columnMappings.filter((mapping) => !mapping.column).map((mapping) => mapping.header || '(sin encabezado)');
+        if (!compatibleColumns.length) throw new Error('No se encontraron columnas compatibles con la tabla interna. No se cargaron datos.');
+        const loadedRows = rows.slice(1)
+          .filter((row) => row.some((cell) => cell !== null && cell !== undefined && cell !== ''))
+          .map((row) => {
+            const record = Object.fromEntries(PNE_USUARIO_FIELDS.map((column) => [column, null]));
+            compatibleColumns.forEach(({ index, column }) => { record[column] = normalizeCell(row[index]); });
+            return record;
+          });
+        if (!loadedRows.length) {
+          status.className = 'load-status error';
+          status.textContent = 'El archivo contiene columnas compatibles, pero no hay filas con datos para mostrar. No se cargó ningún registro.';
+          showToast('El Excel no contiene filas con datos');
+          return;
+        }
+        const previousRows = toPlainData(PNE_USUARIO);
+        replaceTableContents(PNE_USUARIO, loadedRows, false);
+        try {
+          await persistInternalTable('PNE_USUARIO', PNE_USUARIO);
+        } catch (error) {
+          replaceTableContents(PNE_USUARIO, previousRows, false);
+          throw error;
+        }
+        renderPneUsuarioData();
+        addLoadHistory('PNE A2A Robot', file.name, PNE_USUARIO.length);
+        status.className = 'load-status success';
+        status.textContent = `Carga completada desde "${sheetName}". Columnas ignoradas: ${ignoredColumns.length ? ignoredColumns.join(', ') : 'ninguna'}.`;
+        showToast('PNE A2A Robot cargado correctamente');
+      } catch (error) {
+        status.className = 'load-status error';
+        status.textContent = error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : error.message || 'No fue posible leer el archivo Excel.';
+        showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : 'No se pudo cargar el archivo Excel');
+      }
+    }
+    function renderPneUsuarioData() {
+      document.querySelector('#pneUsuarioDataSummary').textContent = `${PNE_USUARIO.length} fila(s) cargada(s) · ${PNE_USUARIO_FIELDS.length} columna(s) mostrada(s).`;
+      renderApmTable(document.querySelector('#pneUsuarioDataTable'), PNE_USUARIO, PNE_USUARIO_FIELDS, ['STATUS']);
+      document.querySelector('#pneUsuarioDataPanel').hidden = false;
+    }
+    async function clearInternalTable(tableName) {
+      const table = internalTables.get(tableName);
+      if (!table) return;
+      const previousRows = toPlainData(table);
+      const previousColumns = DATO_APM_COLUMNS;
+      replaceTableContents(table, [], false);
+      if (tableName === 'DATO_APM') DATO_APM_COLUMNS = [];
+      try {
+        await persistInternalTable(tableName, table, tableName === 'DATO_APM' ? { key: 'DATO_APM_COLUMNS', value: [] } : null);
+      } catch (error) {
+        replaceTableContents(table, previousRows, false);
+        DATO_APM_COLUMNS = previousColumns;
+        showToast(storageErrorMessage(error));
+        return;
+      }
+      clearApplicationResults();
+      refreshCountryOptions();
+      const reportByTable = {
+        DATO_APM: ['apmDataPanel', 'apmDataTable', 'apmDataSummary', 'apmLoadStatus'],
+        PNE_USUARIO: ['pneUsuarioDataPanel', 'pneUsuarioDataTable', 'pneUsuarioDataSummary', 'pneUsuarioLoadStatus'],
+        HE_SIN_PLAN: ['heSinPlanDataPanel', 'heSinPlanDataTable', 'heSinPlanDataSummary', 'heSinPlanLoadStatus'],
+        HE_CON_PLAN: ['heConPlanDataPanel', 'heConPlanDataTable', 'heConPlanDataSummary', 'heConPlanLoadStatus'],
+        HE_PLANIFICADO: ['hePlanificadoDataPanel', 'hePlanificadoDataTable', 'hePlanificadoDataSummary', 'hePlanificadoLoadStatus'],
+        DATOS_PATCHING_OP_SOFT: ['patchingOpSoftDataPanel', 'patchingOpSoftDataTable', 'patchingOpSoftDataSummary', 'patchingOpSoftLoadStatus'],
+        DATOS_AUDITORIA_KPMG_ICART: ['kpmgIcartDataPanel', 'kpmgIcartDataTable', 'kpmgIcartDataSummary', 'kpmgIcartLoadStatus'],
+        DATOS_AUDITORIA_IMP_ICART: ['impIcartDataPanel', 'impIcartDataTable', 'impIcartDataSummary', 'impIcartLoadStatus']
+      };
+      const [panelId, tableId, summaryId, statusId] = reportByTable[tableName] || [];
+      if (panelId) {
+        document.querySelector(`#${panelId}`).hidden = true;
+        document.querySelector(`#${tableId}`).innerHTML = '';
+        document.querySelector(`#${summaryId}`).textContent = 'Sin datos cargados.';
+        document.querySelector(`#${statusId}`).className = 'load-status success';
+        document.querySelector(`#${statusId}`).textContent = 'Datos eliminados de IndexedDB.';
+      }
+      showToast(`Datos de ${tableName} eliminados de este navegador.`);
+    }
+    function addInternalTableClearButtons() {
+      const cards = [...document.querySelectorAll('#uploads .upload-card[data-memory-table], #uploads .upload-card[data-clear-table]')];
+      const apmCard = document.querySelector('#loadApmButton').closest('.upload-card');
+      cards.push(apmCard);
+      cards.forEach((card) => {
+        const tableName = card.dataset.memoryTable || card.dataset.clearTable || 'DATO_APM';
+        const button = document.createElement('button');
+        button.className = 'button-secondary clear-data-button';
+        button.type = 'button';
+        button.textContent = 'Limpiar datos';
+        button.setAttribute('aria-label', `Limpiar datos de ${tableName}`);
+        button.addEventListener('click', async () => {
+          await internalTablesReady;
+          if (window.confirm(`¿Eliminar todos los datos guardados de ${tableName} en este navegador? Esta acción no se puede deshacer.`)) {
+            await clearInternalTable(tableName);
+          }
+        });
+        card.append(button);
+      });
+    }
+    function bindInternalTableUploadButtons() {
+      document.querySelectorAll('#uploads .upload-card[data-memory-table]').forEach((card) => {
+        const input = card.querySelector('input[type="file"]');
+        const button = card.querySelector('.button-primary');
+        button.addEventListener('click', async () => {
+          await internalTablesReady;
+          const [file] = input.files;
+          if (!file) {
+            showToast('Selecciona un archivo Excel antes de cargarlo');
+            return;
+          }
+          await loadOtherExcel(file, card.dataset.uploadType, internalTables.get(card.dataset.memoryTable));
+        });
+      });
+    }
+    async function initializeStoredData() {
+      await restoreInternalTables();
+      if (DATO_APM.length && DATO_APM_COLUMNS.length) {
+        renderApmData(DATO_APM_COLUMNS);
+        document.querySelector('#apmLoadStatus').className = 'load-status success';
+        document.querySelector('#apmLoadStatus').textContent = 'Datos de DATO_APM restaurados desde IndexedDB.';
+      }
+      if (PNE_USUARIO.length) {
+        renderPneUsuarioData();
+        document.querySelector('#pneUsuarioLoadStatus').className = 'load-status success';
+        document.querySelector('#pneUsuarioLoadStatus').textContent = 'Datos de PNE_USUARIO restaurados desde IndexedDB.';
+      }
+      if (HE_SIN_PLAN.length) {
+        renderHeSinPlanData();
+        document.querySelector('#heSinPlanLoadStatus').className = 'load-status success';
+        document.querySelector('#heSinPlanLoadStatus').textContent = 'Datos de HE_SIN_PLAN restaurados desde IndexedDB.';
+      }
+      if (HE_CON_PLAN.length) {
+        renderHeConPlanData();
+        document.querySelector('#heConPlanLoadStatus').className = 'load-status success';
+        document.querySelector('#heConPlanLoadStatus').textContent = 'Datos de HE_CON_PLAN restaurados desde IndexedDB.';
+      }
+      if (HE_PLANIFICADO.length) {
+        renderHePlanificadoData();
+        document.querySelector('#hePlanificadoLoadStatus').className = 'load-status success';
+        document.querySelector('#hePlanificadoLoadStatus').textContent = 'Datos de HE_PLANIFICADO restaurados desde IndexedDB.';
+      }
+      if (DATOS_PATCHING_OP_SOFT.length) {
+        renderPatchingOpSoftData();
+        document.querySelector('#patchingOpSoftLoadStatus').className = 'load-status success';
+        document.querySelector('#patchingOpSoftLoadStatus').textContent = 'Datos de DATOS_PATCHING_OP_SOFT restaurados desde IndexedDB.';
+      }
+      if (DATOS_AUDITORIA_KPMG_ICART.length) {
+        renderKpmgIcartData();
+        document.querySelector('#kpmgIcartLoadStatus').className = 'load-status success';
+        document.querySelector('#kpmgIcartLoadStatus').textContent = 'Datos de DATOS_AUDITORIA_KPMG_ICART restaurados desde IndexedDB.';
+      }
+      if (DATOS_AUDITORIA_IMP_ICART.length) {
+        renderImpIcartData();
+        document.querySelector('#impIcartLoadStatus').className = 'load-status success';
+        document.querySelector('#impIcartLoadStatus').textContent = 'Datos de DATOS_AUDITORIA_IMP_ICART restaurados desde IndexedDB.';
+      }
+      refreshCountryOptions();
+      clearApplicationResults();
+      restoreLoadHistory();
+      renderLoadHistory();
+      bindInternalTableUploadButtons();
+      addInternalTableClearButtons();
+    }
+    document.querySelectorAll('.menu-button').forEach((button) => button.addEventListener('click', () => {
+      const view = button.dataset.view;
+      document.querySelectorAll('.menu-button').forEach((item) => item.classList.remove('active'));
+      document.querySelectorAll('.view').forEach((item) => item.classList.remove('active'));
+      button.classList.add('active');
+      document.querySelector(`#${view}`).classList.add('active');
+      document.querySelector('#breadcrumb').textContent = labels[view];
+      if (view === 'performance') {
+        document.querySelector('#rankingSystemManagerPanel').hidden = true;
+        document.querySelector('#rankingCountryPanel').hidden = true;
+        selectPerformanceButton(null);
+        internalTablesReady = internalTablesReady.then(() => restoreInternalTables()).catch((error) => showToast(storageErrorMessage(error)));
+      }
+      if (view === 'dashboard') {
+        internalTablesReady = internalTablesReady.then(() => restoreInternalTables()).then(() => renderDashboard()).catch((error) => showToast(storageErrorMessage(error)));
+      }
+      if (view === 'applications') {
+        document.querySelectorAll('#applicationFilters input').forEach((input) => { input.value = ''; });
+        document.querySelector('#filterCountry').value = '';
+        clearApplicationResults();
+      }
+    }));
+    document.querySelector('#uploads .upload-grid').addEventListener('click', (event) => {
+      const selectedButton = event.target.closest('.upload-card > .button-primary');
+      if (!selectedButton) return;
+      document.querySelectorAll('#uploads .upload-grid .button-primary').forEach((button) => {
+        button.classList.toggle('selected', button === selectedButton);
+      });
+    });
+    document.querySelectorAll('[data-message]').forEach((button) => button.addEventListener('click', () => showToast(button.dataset.message)));
+    const RANKING_SOURCES = [
+      { table: 'HE_SIN_PLAN', field: 'APM_ApplicationCode', label: 'H.E sin plan', hide: ['sys id team'] },
+      { table: 'HE_CON_PLAN', field: 'APM_ApplicationCode', label: 'H.E con plan', hide: ['sys id team'] },
+      { table: 'HE_PLANIFICADO', field: 'APM_ApplicationCode', label: 'H.E planificado ejecutar', hide: ['sys id team'] },
+      { table: 'DATOS_PATCHING_OP_SOFT', field: 'APM Code', label: 'Patching Program en curso (n° serv)' },
+      { table: 'DATOS_AUDITORIA_KPMG_ICART', field: 'Application', contains: true, label: 'N° ticket Audit KPMG', hide: ['additional comments'] },
+      { table: 'DATOS_AUDITORIA_IMP_ICART', field: 'Application', contains: true, label: 'N° ticket Audit IMP', hide: ['additional comments'] },
+      { table: 'PNE_USUARIO', field: 'APM CODE', label: 'PNE A2A Robot', highlight: ['STATUS'], include: (row) => !['deleted', 'compliant'].includes(normalizeHeader(row.STATUS)) }
+    ];
+    function findContainedCode(text, sortedCodes) {
+      const isWordChar = (character) => character !== undefined && /[\p{L}\p{N}]/u.test(character);
+      for (const code of sortedCodes) {
+        let position = text.indexOf(code);
+        while (position !== -1) {
+          if (!isWordChar(text[position - 1]) && !isWordChar(text[position + code.length])) return code;
+          position = text.indexOf(code, position + 1);
+        }
+      }
+      return null;
+    }
+    function normalizeApmCode(value) {
+      if (value === null || value === undefined) return '';
+      return String(value).trim().replace(/\s+/g, ' ').toLowerCase();
+    }
+    function findExactField(row, name) {
+      const target = normalizeHeader(name);
+      return Object.keys(row).find((column) => normalizeHeader(column) === target);
+    }
+    const RANKING_CONFIGS = {
+      systemManager: {
+        groupField: 'system manager',
+        groupColumn: 'System Manager',
+        groupLabel: 'System Manager',
+        emptyGroup: '(Sin System Manager)',
+        groupKey: (value) => {
+          const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+          return name ? { key: name.toLowerCase(), name } : null;
+        },
+        ids: { panel: 'rankingSystemManagerPanel', message: 'rankingSystemManagerMessage', table: 'rankingSystemManagerTable', unmatched: 'rankingUnmatched', summary: 'rankingSystemManagerSummary' }
+      },
+      country: {
+        groupField: 'country',
+        groupColumn: 'Country',
+        groupLabel: 'Country',
+        emptyGroup: '(Sin Country)',
+        // Igual que el combo Country: los países compuestos se agrupan en "Regional".
+        groupKey: (value) => {
+          const name = String(value ?? '').trim().replace(/\s+/g, ' ');
+          if (!name) return null;
+          if (esRegional(name)) return { key: REGIONAL_OPTION, name: 'Regional' };
+          return { key: normalizeHeader(name), name };
+        },
+        ids: { panel: 'rankingCountryPanel', message: 'rankingCountryMessage', table: 'rankingCountryTable', unmatched: 'rankingCountryUnmatched', summary: 'rankingCountrySummary' }
+      }
+    };
+    function computeRanking(config) {
+      const emptyTables = [];
+      const allApmRows = internalTables.get('DATO_APM') || [];
+      if (!allApmRows.length) return { missing: ['DATO_APM'] };
+      const apmRows = allApmRows.filter((row) => !isExcludedApplication(row));
+      if (!apmRows.length) return { missing: ['DATO_APM (todas las aplicaciones están excluidas)'] };
+      const codeField = findExactField(apmRows[0], 'digital object code') || findApplicationField(apmRows[0], 'digital object code');
+      const groupField = findExactField(apmRows[0], config.groupField) || findApplicationField(apmRows[0], config.groupField);
+      if (!codeField || !groupField) return { missing: [`DATO_APM (falta la columna ${!codeField ? 'Digital Object Code' : config.groupColumn})`] };
+
+      const groupCodes = new Map();
+      const knownCodes = new Set();
+      apmRows.forEach((row) => {
+        const code = normalizeApmCode(row[codeField]);
+        const group = config.groupKey(row[groupField]) || { key: '\u0000empty', name: config.emptyGroup };
+        if (!groupCodes.has(group.key)) groupCodes.set(group.key, { name: group.name, codes: new Set() });
+        if (!code) return;
+        groupCodes.get(group.key).codes.add(code);
+        knownCodes.add(code);
+      });
+
+      const sortedCodes = [...knownCodes].sort((a, b) => b.length - a.length || a.localeCompare(b));
+      const countsByTable = [];
+      const unmatched = RANKING_SOURCES.map(() => 0);
+      RANKING_SOURCES.forEach(({ table, field, contains, include }, index) => {
+        const allRows = internalTables.get(table) || [];
+        const rows = include ? allRows.filter(include) : allRows;
+        const keyField = rows.length ? (findExactField(rows[0], field) || findApplicationField(rows[0], field)) : null;
+        const counts = new Map();
+        if (!allRows.length) emptyTables.push(table);
+        if (keyField && contains) {
+          // El campo Application trae texto libre que incluye el código APM: se busca el código más largo contenido.
+          const cache = new Map();
+          rows.forEach((row) => {
+            const text = normalizeApmCode(row[keyField]);
+            if (!text) return;
+            if (!cache.has(text)) cache.set(text, findContainedCode(text, sortedCodes));
+            const code = cache.get(text);
+            if (code) counts.set(code, (counts.get(code) || 0) + 1);
+            else unmatched[index] += 1;
+          });
+        } else if (keyField) {
+          rows.forEach((row) => {
+            const code = normalizeApmCode(row[keyField]);
+            if (!code) return;
+            counts.set(code, (counts.get(code) || 0) + 1);
+            if (!knownCodes.has(code)) unmatched[index] += 1;
+          });
+        }
+        countsByTable.push({ counts, hasField: !rows.length || Boolean(keyField) });
+      });
+
+      const ranking = [...groupCodes.values()].map(({ name, codes }) => {
+        const breakdown = countsByTable.map(({ counts }) => {
+          let sum = 0;
+          codes.forEach((code) => { sum += counts.get(code) || 0; });
+          return sum;
+        });
+        return { name, breakdown, apmCount: codes.size, total: breakdown.reduce((a, b) => a + b, 0) };
+      }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'es'));
+      const missingFields = RANKING_SOURCES.filter((source, index) => !countsByTable[index].hasField).map(({ table, field }) => `${table} (${field})`);
+      return { ranking, unmatched, missingFields, emptyTables };
+    }
+    async function renderRanking(config) {
+      await internalTablesReady;
+      Object.values(RANKING_CONFIGS).forEach((item) => { document.getElementById(item.ids.panel).hidden = item !== config; });
+      const panel = document.getElementById(config.ids.panel);
+      const message = document.getElementById(config.ids.message);
+      const table = document.getElementById(config.ids.table);
+      const unmatchedNote = document.getElementById(config.ids.unmatched);
+      const summary = document.getElementById(config.ids.summary);
+      panel.hidden = false;
+      table.hidden = true;
+      table.innerHTML = '';
+      unmatchedNote.hidden = true;
+      const result = computeRanking(config);
+      if (result.missing) {
+        summary.textContent = 'No se puede generar el ranking.';
+        message.className = 'load-status error';
+        message.textContent = `Faltan datos cargados en: ${result.missing.join(', ')}.`;
+        message.hidden = false;
+        return;
+      }
+      const { ranking, unmatched, missingFields, emptyTables } = result;
+      const headers = ['Posición', config.groupColumn, 'N° APM a cargo', 'Total de tareas', ...RANKING_SOURCES.map(({ label }) => label)];
+      summary.textContent = `${ranking.length} ${config.groupLabel}(s) · ${ranking.reduce((a, r) => a + r.total, 0)} registro(s) asignados.`;
+      const bodyRows = ranking.map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(row.name)}</td><td style="background:#f3f4f6">${row.apmCount}</td><td style="background:#fff8d6"><strong>${row.total}</strong></td>${row.breakdown.map((value) => `<td>${value}</td>`).join('')}</tr>`);
+      const columnTotals = RANKING_SOURCES.map((source, index) => ranking.reduce((sum, row) => sum + row.breakdown[index], 0));
+      const apmTotal = ranking.reduce((sum, row) => sum + row.apmCount, 0);
+      const tasksTotal = ranking.reduce((sum, row) => sum + row.total, 0);
+      bodyRows.push(`<tr style="border-top:2px solid var(--line, #d7dde5)"><td></td><td><strong>Total</strong></td><td style="background:#f3f4f6"><strong>${apmTotal}</strong></td><td style="background:#fff8d6"><strong>${tasksTotal}</strong></td>${columnTotals.map((value) => `<td><strong>${value}</strong></td>`).join('')}</tr>`);
+      table.innerHTML = `<table><thead><tr>${headers.map((header) => `<th${header === 'N° APM a cargo' ? ' style="background:#f3f4f6"' : header === 'Total de tareas' ? ' style="background:#fff8d6"' : ''}>${escapeHtml(header)}${header === 'Total de tareas' ? '<br><small style="font-size:10px;font-weight:400">Orden descendente <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style="vertical-align:middle"><path d="M5 1v7M2 5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></small>' : ''}</th>`).join('')}</tr></thead><tbody>${bodyRows.join('')}</tbody></table>`;
+      table.hidden = false;
+      const notes = [];
+      if (emptyTables.length) notes.push(`Tablas sin datos (no incluidas en el cálculo): ${emptyTables.join(', ')}.`);
+      if (missingFields.length) notes.push(`No se encontró la columna clave en: ${missingFields.join(', ')}. Esas tablas aportan 0.`);
+      if (notes.length) {
+        message.className = 'load-status';
+        message.textContent = notes.join(' ');
+        message.hidden = false;
+      } else {
+        message.hidden = true;
+      }
+    }
+    function selectPerformanceButton(button) {
+      document.querySelectorAll('.performance-actions .button-green').forEach((item) => item.classList.toggle('selected', item === button));
+    }
+    document.querySelectorAll('.performance-actions .button-green').forEach((button) => button.addEventListener('click', () => selectPerformanceButton(button)));
+    document.querySelector('#rankingSystemManagerButton').addEventListener('click', () => renderRanking(RANKING_CONFIGS.systemManager));
+    document.querySelector('#rankingCountryButton').addEventListener('click', () => renderRanking(RANKING_CONFIGS.country));
+    document.querySelectorAll('[data-clear]').forEach((button) => button.addEventListener('click', () => { document.querySelectorAll(`#${button.dataset.clear} input`).forEach((input) => { input.value = ''; }); showToast('Filtros limpiados'); }));
+    document.querySelector('#searchApplicationsButton').addEventListener('click', async () => {
+      await internalTablesReady;
+      searchApplications();
+    });
+    document.querySelector('#clearApplicationFilters').addEventListener('click', () => {
+      document.querySelectorAll('#applicationFilters input').forEach((input) => { input.value = ''; });
+      document.querySelector('#filterCountry').value = '';
+      clearApplicationResults();
+    });
+    document.querySelectorAll('#applicationFilters input, #filterCountry').forEach((field) => field.addEventListener('keydown', async (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        await internalTablesReady;
+        searchApplications();
+      }
+    }));
+    document.querySelector('#loadApmButton').addEventListener('click', async () => {
+      await internalTablesReady;
+      const [file] = document.querySelector('#apmExcelInput').files;
+      if (!file) {
+        showToast('Selecciona un archivo Excel antes de cargarlo');
+        return;
+      }
+      await loadApmExcel(file);
+    });
+    document.querySelector('#loadPneButton').addEventListener('click', async () => {
+      await internalTablesReady;
+      const [file] = document.querySelector('#pneExcelInput').files;
+      if (!file) {
+        showToast('Selecciona un archivo Excel antes de cargarlo');
+        return;
+      }
+      await loadPneUsuarioExcel(file);
+    });
+    const DASHBOARD_PALETTE = ['#00a86b', '#123e49', '#f0ae3f', '#4a96ad', '#d96959', '#7a6bd6', '#8fbf5a', '#b0b8b6'];
+    let dashboardDrilldowns = new Map();
+    function buildDashboardModel() {
+      const allRows = internalTables.get('DATO_APM') || [];
+      const apps = allRows.filter((row) => !isExcludedApplication(row));
+      if (!apps.length) return { excluded: allRows.length };
+      const codeField = findExactField(apps[0], 'digital object code') || findApplicationField(apps[0], 'digital object code');
+      if (!codeField) return { error: 'DATO_APM no contiene la columna Digital Object Code.' };
+      const appsByCode = new Map();
+      apps.forEach((row) => {
+        const code = normalizeApmCode(row[codeField]);
+        if (!code) return;
+        if (!appsByCode.has(code)) appsByCode.set(code, []);
+        appsByCode.get(code).push(row);
+      });
+      const sortedCodes = [...appsByCode.keys()].sort((a, b) => b.length - a.length || a.localeCompare(b));
+      const emptyTables = [];
+      const related = RANKING_SOURCES.map(({ table, field, contains, include }) => {
+        const allRows = internalTables.get(table) || [];
+        const rows = include ? allRows.filter(include) : allRows;
+        const byCode = new Map();
+        if (!allRows.length) emptyTables.push(table);
+        const keyField = rows.length ? (findExactField(rows[0], field) || findApplicationField(rows[0], field)) : null;
+        const cache = new Map();
+        if (keyField) rows.forEach((row) => {
+          const text = normalizeApmCode(row[keyField]);
+          if (!text) return;
+          let code = null;
+          if (contains) {
+            if (!cache.has(text)) cache.set(text, findContainedCode(text, sortedCodes));
+            code = cache.get(text);
+          } else if (appsByCode.has(text)) code = text;
+          if (!code) return;
+          if (!byCode.has(code)) byCode.set(code, []);
+          byCode.get(code).push(row);
+        });
+        return byCode;
+      });
+      return { apps, allCount: allRows.length, codeField, appsByCode, related, emptyTables };
+    }
+    function groupDashboardRows(rows, resolve) {
+      const groups = new Map();
+      rows.forEach((row) => {
+        const group = resolve(row);
+        if (!group) return;
+        if (!groups.has(group.key)) groups.set(group.key, { name: group.name, rows: [] });
+        groups.get(group.key).rows.push(row);
+      });
+      return [...groups.values()];
+    }
+    function registerDashboardDrill(title, sections) {
+      const id = `drill${dashboardDrilldowns.size + 1}`;
+      dashboardDrilldowns.set(id, { title, sections });
+      return id;
+    }
+    function dashboardBarChart(entries) {
+      if (!entries.length) return '<p class="load-status">Sin datos para mostrar.</p>';
+      const max = Math.max(...entries.map((entry) => entry.value), 1);
+      return `<div class="dash-bars">${entries.map((entry) => `<button type="button" class="dash-bar" ${entry.value ? `data-drill="${entry.drill}"` : 'disabled'}><span class="dash-bar-label" title="${escapeHtml(entry.label)}">${escapeHtml(entry.label)}</span><span class="dash-bar-track"><span class="dash-bar-fill" style="width:${(entry.value / max) * 100}%"></span></span><strong>${entry.value}</strong></button>`).join('')}</div>`;
+    }
+    function dashboardDonutChart(entries) {
+      const total = entries.reduce((sum, entry) => sum + entry.value, 0);
+      if (!total) return '<p class="load-status">Sin datos para mostrar.</p>';
+      let cumulative = 0;
+      const slices = entries.filter((entry) => entry.value).map((entry, index) => {
+        const percent = (entry.value / total) * 100;
+        const color = entry.color || DASHBOARD_PALETTE[index % DASHBOARD_PALETTE.length];
+        const circle = `<circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="${color}" stroke-width="5" stroke-dasharray="${percent} ${100 - percent}" stroke-dashoffset="${25 - cumulative}" data-drill="${entry.drill}"><title>${escapeHtml(entry.label)}: ${entry.value}</title></circle>`;
+        cumulative += percent;
+        return { entry, color, percent, circle };
+      });
+      return `<div class="dash-donut"><svg viewBox="0 0 42 42" role="img" aria-label="Gráfico de distribución">${slices.map((slice) => slice.circle).join('')}<text x="21" y="22.6" text-anchor="middle" font-size="6" font-weight="700" fill="#173538">${total}</text></svg><div class="dash-legend">${slices.map(({ entry, color, percent }) => `<button type="button" class="dash-legend-item" data-drill="${entry.drill}"><i style="background:${color}"></i><span>${escapeHtml(entry.label)}</span><strong>${entry.value} (${percent.toFixed(0)}%)</strong></button>`).join('')}</div></div>`;
+    }
+    function renderDashboard() {
+      const message = document.querySelector('#dashboardMessage');
+      const kpis = document.querySelector('#dashboardKpis');
+      const grid = document.querySelector('#dashboardGrid');
+      dashboardDrilldowns = new Map();
+      document.querySelector('#dashboardDetailPanel').hidden = true;
+      const model = buildDashboardModel();
+      if (!model.apps || model.error) {
+        message.className = 'load-status error dash-note';
+        message.textContent = model.error || (model.excluded ? 'Todas las aplicaciones de DATO_APM están excluidas por estado o Managed by.' : 'No hay datos en DATO_APM. Carga la información desde "Cargas de datos".');
+        message.hidden = false;
+        kpis.innerHTML = '';
+        grid.hidden = true;
+        return;
+      }
+      grid.hidden = false;
+      const { apps, allCount, codeField, appsByCode, related, emptyTables } = model;
+      const codesOf = (rows) => new Set(rows.map((row) => normalizeApmCode(row[codeField])).filter(Boolean));
+      const taskTotals = new Map();
+      related.forEach((byCode) => byCode.forEach((rows, code) => taskTotals.set(code, (taskTotals.get(code) || 0) + rows.length)));
+      const tasksOf = (rows) => [...codesOf(rows)].reduce((sum, code) => sum + (taskTotals.get(code) || 0), 0);
+      // Detalle completo: filas de DATO_APM y los registros vinculados en cada tabla relacionada.
+      const sectionsForApps = (apmRows) => {
+        const codes = codesOf(apmRows);
+        const sections = [{ title: 'DATO_APM', rows: apmRows }];
+        RANKING_SOURCES.forEach(({ table, label, highlight, hide }, index) => {
+          const rows = [...codes].flatMap((code) => related[index].get(code) || []);
+          sections.push({ title: `${label} (${table})`, rows, highlight, hide });
+        });
+        return sections;
+      };
+      const countryField = findApplicationField(apps[0], 'country');
+      const stateField = findExactField(apps[0], 'estado');
+      const managerField = findExactField(apps[0], 'system manager') || findApplicationField(apps[0], 'system manager');
+      const nameField = findExactField(apps[0], 'nombre');
+
+      const countryGroups = groupDashboardRows(apps, (row) => RANKING_CONFIGS.country.groupKey(row[countryField]) || { key: '\u0000empty', name: '(Sin Country)' })
+        .sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name, 'es'));
+      const countryEntries = countryGroups.slice(0, 10).map(({ name, rows }) => ({ label: name, value: rows.length, drill: registerDashboardDrill(`Aplicaciones · ${name}`, [{ title: 'DATO_APM', rows }]) }));
+      if (countryGroups.length > 10) {
+        const otherRows = countryGroups.slice(10).flatMap((group) => group.rows);
+        countryEntries.push({ label: `Otros (${countryGroups.length - 10})`, value: otherRows.length, drill: registerDashboardDrill('Aplicaciones · Otros países', [{ title: 'DATO_APM', rows: otherRows }]) });
+      }
+      document.querySelector('#dashChartCountry').innerHTML = dashboardBarChart(countryEntries);
+
+      const stateEntries = groupDashboardRows(apps, (row) => {
+        const name = String(row[stateField] ?? '').trim();
+        return { key: normalizeHeader(name), name: name || '(Sin estado)' };
+      }).sort((a, b) => b.rows.length - a.rows.length)
+        .map(({ name, rows }) => ({ label: name, value: rows.length, drill: registerDashboardDrill(`Aplicaciones · Estado ${name}`, [{ title: 'DATO_APM', rows }]) }));
+      document.querySelector('#dashChartState').innerHTML = dashboardDonutChart(stateEntries);
+
+      const sourceEntries = RANKING_SOURCES.map(({ table, label, highlight, hide }, index) => {
+        const rows = [...related[index].values()].flat();
+        return { label, value: rows.length, drill: registerDashboardDrill(`Registros · ${label}`, [{ title: `${label} (${table})`, rows, highlight, hide }]) };
+      });
+      document.querySelector('#dashChartSource').innerHTML = dashboardBarChart(sourceEntries);
+
+      const managerEntries = groupDashboardRows(apps, (row) => RANKING_CONFIGS.systemManager.groupKey(row[managerField]))
+        .map(({ name, rows }) => ({ name, rows, value: tasksOf(rows) }))
+        .filter((entry) => entry.value).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'es')).slice(0, 10)
+        .map(({ name, rows, value }) => ({ label: name, value, drill: registerDashboardDrill(`System Manager · ${name}`, sectionsForApps(rows)) }));
+      document.querySelector('#dashChartManager').innerHTML = dashboardBarChart(managerEntries);
+
+      const appEntries = [...appsByCode.entries()].map(([code, rows]) => ({ code, rows, value: taskTotals.get(code) || 0 }))
+        .filter((entry) => entry.value).sort((a, b) => b.value - a.value || a.code.localeCompare(b.code)).slice(0, 10)
+        .map(({ rows, value }) => {
+          const label = [rows[0][codeField], nameField ? rows[0][nameField] : ''].filter(Boolean).join(' · ');
+          return { label, value, drill: registerDashboardDrill(`Aplicación · ${label}`, sectionsForApps(rows)) };
+        });
+      document.querySelector('#dashChartApps').innerHTML = dashboardBarChart(appEntries);
+
+      const withPending = apps.filter((row) => taskTotals.get(normalizeApmCode(row[codeField])));
+      const withoutPending = apps.filter((row) => !taskTotals.get(normalizeApmCode(row[codeField])));
+      document.querySelector('#dashChartPending').innerHTML = dashboardDonutChart([
+        { label: 'Con tareas', value: withPending.length, color: '#ef6c00', drill: registerDashboardDrill('Aplicaciones con tareas', sectionsForApps(withPending)) },
+        { label: 'Sin tareas', value: withoutPending.length, color: '#008a5a', drill: registerDashboardDrill('Aplicaciones sin tareas', sectionsForApps(withoutPending)) }
+      ]);
+
+      const totalTasks = [...taskTotals.values()].reduce((sum, value) => sum + value, 0);
+      const kpiItems = [
+        ['APM activos', apps.length, `${allCount - apps.length} excluida(s)`],
+        ['APM con tareas', withPending.length, `${Math.round((withPending.length / apps.length) * 100)}% de la cartera`],
+        ['N° total de tareas', totalTasks, `${RANKING_SOURCES.length - emptyTables.length} de ${RANKING_SOURCES.length} fuentes con datos`],
+        ['Países / regiones', countryGroups.length, '']
+      ];
+      kpis.innerHTML = kpiItems.map(([label, value, hint]) => `<div class="panel dash-kpi"><span>${escapeHtml(label)}</span><strong>${value}</strong><small>${escapeHtml(hint)}</small></div>`).join('');
+      message.className = 'load-status dash-note';
+      message.textContent = `Se excluyen aplicaciones Retired, Cancelled y "BSN Initiative managed by BSN".${emptyTables.length ? ` Tablas sin datos: ${emptyTables.join(', ')}.` : ''}`;
+      message.hidden = false;
+    }
+    function openDashboardDetail(id) {
+      const drill = dashboardDrilldowns.get(id);
+      if (!drill) return;
+      const panel = document.querySelector('#dashboardDetailPanel');
+      const body = document.querySelector('#dashboardDetailBody');
+      const sections = drill.sections.filter((section) => section.rows.length);
+      document.querySelectorAll('#dashboard [data-drill]').forEach((item) => item.classList.toggle('active', item.dataset.drill === id));
+      document.querySelector('#dashboardDetailTitle').textContent = drill.title;
+      document.querySelector('#dashboardDetailSummary').textContent = sections.length
+        ? sections.map((section) => `${section.title}: ${section.rows.length}`).join(' · ')
+        : 'Sin registros relacionados.';
+      body.innerHTML = '';
+      sections.forEach((section) => {
+        const heading = document.createElement('h3');
+        heading.className = 'dash-detail-title';
+        heading.textContent = `${section.title} · ${section.rows.length} registro(s)`;
+        const box = document.createElement('div');
+        box.className = 'apm-data-table';
+        renderApmTable(box, section.rows, [...new Set(section.rows.flatMap((row) => Object.keys(row)))].filter((column) => !(section.hide || []).includes(normalizeHeader(column))), section.highlight || []);
+        body.append(heading, box);
+      });
+      panel.hidden = false;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    document.querySelector('#dashboard').addEventListener('click', (event) => {
+      const target = event.target.closest('[data-drill]');
+      if (target) openDashboardDetail(target.dataset.drill);
+    });
+    document.querySelector('#dashboardDetailClose').addEventListener('click', () => {
+      document.querySelector('#dashboardDetailPanel').hidden = true;
+      document.querySelectorAll('#dashboard [data-drill].active').forEach((item) => item.classList.remove('active'));
+    });
+    internalTablesReady = initializeStoredData().catch((error) => showToast(storageErrorMessage(error)));
+  </script>
+</body>
+</html>
