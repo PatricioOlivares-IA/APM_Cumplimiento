@@ -1,0 +1,78 @@
+Preguntas para ajustar "Seguimiento por país" 
+
+Criterios generales
+
+Multipaís: en APM_Countries (H.E), Country (KPMG/IMP) y Country (CMDB), los registros con varios países (por ejemplo "Chile, Colombia, Perú"), ¿se cuentan en cada país o se excluyen? 
+Respuesta:  
+
+APM activos: ¿es correcta la regla actual de la app (excluir Estado Retired/Cancelled y Managed by = "BSN Initiative managed by BSN")? ¿O GOTI usa otro filtro?
+Respuesta: 
+
+Códigos con sufijo: ¿un código como AP08251.16 es una aplicación distinta de AP08251, o debe sumarse a la aplicación principal? 
+Respuestas:
+
+Fecha de referencia: ¿los días de retraso y las vencidas se calculan contra la fecha de diaria o contra una fecha de corte que se elija en el reporte?
+Regional / Global: ¿deben aparecer como "país" en el selector, o esas aplicaciones se reparten entre los países?
+Respuesta:
+
+Auditorías
+6. Auditoría interna: ¿qué columnas traerá el Excel de "Auditoria Interna Enel" para plan, vencimiento, responsable ICT/ICT-BSN/BSN y estado? ¿Qué estados cuentan como "por completar"?
+Respuesta:
+
+
+7. KPMG / PWC: ¿la exportación real de KPMG traerá todas las tareas del FY (también Closed y Verified) o solo las abiertas? ¿PWC tendrá un archivo propio?
+Respuesta:
+
+
+8. Retraso KPMG: ¿"con retraso" es Delay Days > 0? ¿El corte de 10 días se mide sobre esa misma columna?
+Respuesta:
+
+Hacking ético
+9. Unidad de conteo: ¿"vulnerabilidades" se cuenta como una fila por vulnerabilidad del Excel? Y "asociadas a N APM", ¿se cuenta por Application o por APM_ApplicationCode?
+Respuesta:
+
+
+10. Estados con plan: ¿se cuentan todos los estados (Respond y Re-Check) o alguno no debería contar como pendiente?
+Respuesta:
+
+
+11. Fecha de vencimiento: para el vencimiento en Q4 / año siguiente, ¿se usa Expected end date o Fecha de finalización original?
+Respuesta:
+
+
+12. Vencidas antes del trimestre: las vulnerabilidades con plan cuya fecha ya pasó antes del trimestre (por ejemplo, enero de 2026), ¿se suman a Q4, se muestran aparte como "vencidas" o no se muestran?
+Respuesta:
+
+
+13. Pendientes de ejecutar: ¿solo el estado New, o también Waiting for Validation u otros?
+
+Patching
+14. Software Server: ¿qué columnas se suman?
+Respuesta:
+
+15. Linux Manual / Automatic: ¿Linux Manual es OS Linux Manual Tot. o OS Linux Manual Patchable? ¿Linux Automatic cuenta los servidores con OS Linux Automatic Tot. > 0? ¿Se cuentan todos los Environment o solo production?
+Respuesta:
+
+
+16. Servidores repetidos: ¿un servidor que aparece en varias filas (una por aplicación) se cuenta una vez o una vez por aplicación?
+Respuesta:
+
+
+IMAC, RA y CERT
+17. IMAC integrado: ¿qué estados cuentan como integrado? Hoy cuento Directly Integrated e Integrated by Parent / Modules / other DO. ¿Partially integrated, Integrating y Pre Go-Live cuentan? ¿Out of Scope queda fuera del total?
+Respuesta:
+
+18. Casos críticos: ¿con qué criterio se elige a las personas? Hoy uso al System Manager con más vulnerabilidades H.E sin plan.
+Respuesta:
+
+
+19. Fuentes faltantes: ¿habrá exportación para incidencias CERT (EvNOT) y controles RA sin plan? ¿Traerán el código APM para cruzarlas con la CMDB?
+Respuesta:
+
+
+
+
+
+
+
+
