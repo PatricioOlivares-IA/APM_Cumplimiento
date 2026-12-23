@@ -1,4 +1,5 @@
-// Seguimiento DU/DE (sección Seguimiento): replica el formato de la presentación "Governance Compliance DU/DE".
+// Seguimiento DU/DE (sección Seguimiento): replica diapositiva por diapositiva la presentación "Governance Compliance DU/DE" (37 diapositivas,
+// misma numeración, títulos, columnas y tipos de gráfico) con los datos de los Excel oficiales. Lo que ningún Excel trae queda como "Sin datos".
 // "Seguimiento por país" es el reporte de la segunda mitad de este archivo; aquí se reutilizan sus funciones (gotiTable, gotiSlide, gotiTile...).
 // Criterios comprobados contra la presentación de octubre 2026:
 // - APM activos: todos salvo Estado Retired o Cancelled. Se incluyen los gestionados por el negocio.
@@ -7,12 +8,16 @@
 // - Plan anual de hacking ético: actividades con Reason "Annual Plan".
 // System DU-DE solo ve sus APM, porque todas las tablas se leen con gotiTable.
 const DUDE_MAIN_COUNTRIES = ['Argentina', 'Chile', 'Colombia'];
-const DUDE_OTHER_BLOCK = 'Regional, Global y otros países';
+const DUDE_OTHER_BLOCK = 'Regional - Global';
+const DUDE_BLOCKS = [...DUDE_MAIN_COUNTRIES, DUDE_OTHER_BLOCK];
 const DUDE_NO_COUNTRY = 'Sin país';
+const DUDE_SHARED_SYSTEMS = 'Control M / Datamart';
 const DUDE_COUNTRY_NAMES = { espana: 'España', peru: 'Perú', panama: 'Panamá', mexico: 'México' };
 const DUDE_ICT_MANAGED = ['bsn initiative managed by ict', 'ict initiative (it4it)'];
 const DUDE_COLORS = ['#0f5c8c', '#e07b39', '#2f9e6e', '#8a5fbf', '#d4a72c', '#c0504d', '#4bacc6', '#7f7f7f'];
-const DUDE_AGENDA = ['Auditorías', 'Patching Program (QUALYS)', 'Plan Hacking Ético y vulnerabilidades', 'Incidencias Cyber CERT', 'Monitoreo BIA/RA', 'SpringLAB adopción', 'Monitoreo APM', 'Anexos'];
+const DUDE_AGENDA = ['Auditorías', 'Patching Program (QUALYS)', 'Plan Hacking Ético y vulnerabilidades', 'Incidencias Cyber CERT', 'Monitoreo BIA/RA', 'SpringLAB adopción', 'Monitoreo APM'];
+const DUDE_ANNEX = 8;
+const DUDE_NO_SOURCE = 'Sin datos: ningún Excel oficial trae esta información.';
 
 function dudeCountry(value) {
   const keys = gotiCountryKeys(value);
@@ -22,24 +27,36 @@ function dudeCountry(value) {
 }
 function dudeBlock(value) { const country = dudeCountry(value); return DUDE_MAIN_COUNTRIES.includes(country) ? country : DUDE_OTHER_BLOCK; }
 function dudeCountryOrder(names) {
-  const rank = (name) => { const index = [...DUDE_MAIN_COUNTRIES, GOTI_REGIONAL].indexOf(name); return index >= 0 ? index : name === DUDE_NO_COUNTRY ? 9 : 5; };
+  const rank = (name) => { const index = [...DUDE_MAIN_COUNTRIES, GOTI_REGIONAL].indexOf(name); return index >= 0 ? index : [DUDE_NO_COUNTRY, DUDE_SHARED_SYSTEMS].includes(name) ? 9 : 5; };
   return [...new Set(names)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'es'));
 }
 function dudeSum(rows, column) { return rows.reduce((total, row) => total + gotiNumber(row[column]), 0); }
 function dudePercent(part, total) { return total ? `${Math.round((part / total) * 100)}%` : '0%'; }
 function dudeDate(value) { const date = gotiToDate(value); return date ? formatReportValue(date) : '-'; }
-
-// Tabla con el estilo de la presentación. Las celdas son texto; { html } se inserta tal cual.
-function dudeTable(headers, rows, { tone = 'blue', numeric = [], total = null, empty = 'Sin registros.' } = {}) {
-  if (!rows.length) return `<p class="dude-empty">${escapeHtml(empty)}</p>`;
-  const cell = (tag) => (value, index) => `<${tag}${numeric.includes(index) ? ' class="num"' : ''}>${value?.html ?? escapeHtml(String(value ?? '') || '-')}</${tag}>`;
-  return `<div class="dude-scroll" tabindex="0"><table class="dude-table ${tone}"><thead><tr>${headers.map(cell('th')).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map(cell('td')).join('')}</tr>`).join('')}</tbody>${total ? `<tfoot><tr>${total.map(cell('td')).join('')}</tr></tfoot>` : ''}</table></div>`;
+function dudeFlag(name) {
+  const code = { Argentina: 'ar', Chile: 'cl', Colombia: 'co' }[name] || 'rg';
+  return `<i class="dude-flag ${code}" aria-hidden="true"></i>`;
 }
-// Cada entrada es [etiqueta, valor, detalle, tono propio]. "scale" fija el máximo para comparar varios gráficos.
-function dudeBars(entries, tone = 'blue', scale = 0) {
+
+// Tabla con el estilo de la presentación. Las celdas son texto; { html } se inserta tal cual. Sin filas, conserva los encabezados.
+function dudeTable(headers, rows, { tone = 'blue', numeric = [], total = null, empty = 'Sin registros.' } = {}) {
+  const cell = (tag) => (value, index) => `<${tag}${numeric.includes(index) ? ' class="num"' : ''}>${value?.html ?? escapeHtml(String(value ?? '') || '-')}</${tag}>`;
+  const body = rows.length ? rows.map((row) => `<tr>${row.map(cell('td')).join('')}</tr>`).join('') : `<tr><td class="dude-nodata" colspan="${headers.length}">${escapeHtml(empty)}</td></tr>`;
+  return `<div class="dude-scroll" tabindex="0"><table class="dude-table ${tone}"><thead><tr>${headers.map(cell('th')).join('')}</tr></thead><tbody>${body}</tbody>${total && rows.length ? `<tfoot><tr>${total.map(cell('td')).join('')}</tr></tfoot>` : ''}</table></div>`;
+}
+function dudeBlankCells(count) { return Array(count).fill({ html: '' }); }
+// Barras horizontales: cada entrada es [etiqueta, valor].
+function dudeBars(entries, tone = 'blue') {
   if (!entries.length) return '<p class="dude-empty">Sin registros.</p>';
-  const max = scale || Math.max(...entries.map(([, value]) => value), 1);
-  return `<div class="dude-bars">${entries.map(([label, value, detail, ownTone]) => `<div><span>${escapeHtml(label)}</span><i><b class="${ownTone || tone}" style="width:${(value / max) * 100}%"></b></i><strong>${gotiFormat(value)}${detail ? ` <small>${escapeHtml(detail)}</small>` : ''}</strong></div>`).join('')}</div>`;
+  const max = Math.max(...entries.map(([, value]) => value), 1);
+  return `<div class="dude-bars">${entries.map(([label, value]) => `<div><span>${escapeHtml(label)}</span><i><b class="${tone}" style="width:${(value / max) * 100}%"></b></i><strong>${gotiFormat(value)}</strong></div>`).join('')}</div>`;
+}
+// Columnas verticales: groups es [etiqueta, [valores]] y series es [nombre, color]. Con una serie, cada columna usa su propio color.
+function dudeColumns(groups, series, label = (value) => gotiFormat(value)) {
+  if (!groups.length) return '<p class="dude-empty">Sin registros.</p>';
+  const max = Math.max(...groups.flatMap(([, values]) => values), 1);
+  const legend = series.length > 1 ? `<p class="dude-legend">${series.map(([name, color]) => `<span><i style="background:${color}"></i>${escapeHtml(name)}</span>`).join('')}</p>` : '';
+  return `${legend}<div class="dude-columns">${groups.map(([name, values], group) => `<div><div class="bars">${values.map((value, index) => `<div style="height:${(value / max) * 100}%;background:${series.length > 1 ? series[index][1] : dudeColor(group)}"><b>${escapeHtml(label(value, index))}</b></div>`).join('')}</div><span>${escapeHtml(name)}</span></div>`).join('')}</div>`;
 }
 function dudeColor(index) { return DUDE_COLORS[Math.min(index, DUDE_COLORS.length - 1)]; }
 function dudeDonut(values, unit) {
@@ -55,6 +72,8 @@ function dudeDonut(values, unit) {
 }
 function dudeBox(title, tone, body) { return `<section class="goti-box"><h3 class="${tone}">${escapeHtml(title)}</h3>${body}</section>`; }
 function dudeNote(text) { return `<p class="goti-footnote">${escapeHtml(text)}</p>`; }
+function dudeNotes(items) { return `<div class="dude-notes"><h4>Notas importantes</h4>${gotiList(items.filter(Boolean).map(escapeHtml))}</div>`; }
+function dudeCallout(items) { return `<div class="dude-callout">${items.map((item) => `<p>${escapeHtml(item)}</p>`).join('')}</div>`; }
 
 function buildDudeData() {
   const apps = gotiTable('DATO_APM');
@@ -65,11 +84,9 @@ function buildDudeData() {
     retired: apps.filter((row) => !active.includes(row)),
     app: (code) => byCode.get(normalizeApmCode(code)),
     manager: (code) => byCode.get(normalizeApmCode(code))?.['System Manager'] || '-',
-    kpmg: gotiTable('DATOS_AUDITORIA_KPMG_ICART'), pwc: gotiTable('DATOS_AUDITORIA_IMP_ICART'),
+    kpmg: gotiTable('DATOS_AUDITORIA_KPMG_ICART'), pwc: gotiTable('DATOS_AUDITORIA_IMP_ICART'), internal: gotiTable('DATOS_AUDITORIA_INTERNA'),
     withoutPlan: gotiTable('HE_SIN_PLAN'), withPlan: gotiTable('HE_CON_PLAN'), planned: gotiTable('HE_PLANIFICADO'),
-    servers: gotiTable('DATOS_PATCHING_OP_SOFT'), previous: gotiTable('DATOS_PATCHING_ANTERIOR'), automatic: gotiTable('DATOS_PATCHING_AUTOMATICO'),
-    manual: gotiTable('DATOS_PATCHING_MANUAL'), software: gotiTable('DATOS_PATCHING_SOFTWARE'), libraries: gotiTable('DATOS_PATCHING_DECVSECOPS'), controls: gotiTable('DATOS_RA_CONTROLES'),
-    loaded: (table) => (internalTables.get(table) || []).length > 0,
+    servers: gotiTable('DATOS_PATCHING_OP_SOFT'),
     loads: {
       audits: gotiLastLoad(['Auditoria KPMG ICART', 'Auditoria IMP ICART']),
       he: gotiLastLoad(['Datos Hacking Etico', 'Datos patching', 'H.E planificado a ejecutar']),
@@ -79,201 +96,135 @@ function buildDudeData() {
   };
 }
 
-// 1 · Auditorías
+// Diapositiva 3 · KPMG y PWC
+function dudeAuditCountry(row) {
+  const country = dudeCountry(row.Country);
+  return country === DUDE_NO_COUNTRY && /datamart|control.?m\b/i.test(String(row.Application ?? '')) ? DUDE_SHARED_SYSTEMS : country;
+}
 function dudeAuditStates(rows, baseStates) {
-  const extra = gotiCountBy(rows, (row) => row.Estado).map(([state]) => state).filter((state) => !baseStates.some((base) => normalizeHeader(base) === normalizeHeader(state)));
-  const states = [...baseStates, ...extra];
+  const extra = gotiCountBy(rows, (row) => row.Estado).map(([state]) => state).filter((state) => !baseStates.some(([base]) => normalizeHeader(base) === normalizeHeader(state)));
+  const states = [...baseStates, ...extra.map((state) => [state, state])];
   const count = (list, state) => list.filter((row) => (String(row.Estado ?? '').trim() ? normalizeHeader(row.Estado) === normalizeHeader(state) : state === '(sin dato)')).length;
-  const countries = dudeCountryOrder(rows.map((row) => dudeCountry(row.Country)));
-  const line = (label, list) => [label, ...states.map((state) => count(list, state) || '-'), list.length];
-  return dudeBars(states.map((state) => [state, count(rows, state)]).filter(([, value]) => value))
-    + dudeTable(['País', ...states, 'Total'], countries.map((country) => line(country, rows.filter((row) => dudeCountry(row.Country) === country))), { numeric: [...states, ''].map((_, index) => index + 1), total: line('Total', rows) });
+  const line = (label, list) => [label, ...states.map(([state]) => count(list, state) || '-'), list.length];
+  return {
+    chart: dudeColumns(states.map(([state, label]) => [label, [count(rows, state)]]).filter(([, [value]]) => value), [['Tareas', '']]),
+    table: dudeTable(['País', ...states.map(([, label]) => label), 'Total'], dudeCountryOrder(rows.map(dudeAuditCountry)).map((country) => line(country, rows.filter((row) => dudeAuditCountry(row) === country))), { numeric: [...states, ''].map((_, index) => index + 1), total: line('Total', rows) })
+  };
 }
 function dudeAudits(data, add) {
   const delayed = data.kpmg.filter((row) => !gotiIsClosed(row) && gotiNumber(row['Delay Days']) > 0).sort((a, b) => gotiNumber(b['Delay Days']) - gotiNumber(a['Delay Days']));
-  const line = (label, rows) => {
-    const short = rows.filter((row) => gotiNumber(row['Delay Days']) <= GOTI_DELAY_LIMIT_DAYS).length;
-    return [label, rows.length, short || '-', rows.length - short || '-'];
-  };
-  const countries = dudeCountryOrder(delayed.map((row) => dudeCountry(row.Country)));
-  add(1, 'Estatus Auditorías Externas', 'KPMG y PWC', data.loads.audits, `
+  const isLate = (row) => gotiNumber(row['Delay Days']) > GOTI_DELAY_LIMIT_DAYS;
+  const line = (label, rows) => { const late = rows.filter(isLate).length; return [label, rows.length, rows.length - late || '-', late || '-']; };
+  const delayHeaders = ['País', 'Tasks Delay', 'Tasks ≤10gg', 'Tasks >10gg'];
+  const kpmg = dudeAuditStates(data.kpmg, [['Closed', 'Closed'], ['Integration', 'Integration'], ['Open', 'Open'], ['Rework', 'Rework'], ['Verified', 'Verified']]);
+  const pwc = dudeAuditStates(data.pwc, [['Closed', 'Closed'], ['Further Analysis', 'F. Analysis'], ['Open', 'Open'], ['Proposal Reject', 'P. Reject'], ['Verified', 'Verified']]);
+  const late = delayed.filter(isLate).map((row) => `${String(row.Application ?? '').replace(/\s*\[[^\]]+\]\s*$/, '').trim()} (${row['Número']} -${gotiNumber(row['Delay Days'])} días)`);
+  add(1, 'Estatus Auditorías Externas', `KPMG y PWC - actualizado al ${data.loads.audits}`, data.loads.audits, `
     <div class="goti-columns two">
-      ${dudeBox(`Auditoría KPMG - FY ${gotiMainFiscalYear(data.kpmg) || data.year}`, 'navy', dudeAuditStates(data.kpmg, ['Closed', 'Integration', 'Open', 'Rework', 'Verified']))}
-      ${dudeBox(`Monitoreo Independiente PWC - FY ${gotiMainFiscalYear(data.pwc) || data.year}`, 'green', dudeAuditStates(data.pwc, ['Closed', 'Further Analysis', 'Open', 'Proposal Reject', 'Verified']))}
-      ${dudeBox('Auditoría KPMG — Tasks en Delay', 'navy', dudeTable(['País', 'Tasks Delay', 'Tasks ≤10 días', 'Tasks >10 días'], countries.map((country) => line(country, delayed.filter((row) => dudeCountry(row.Country) === country))), { numeric: [1, 2, 3], total: line('Total', delayed), empty: 'Sin tareas con retraso.' }))}
-      ${dudeBox('Monitoreo PWC — Tasks en Delay', 'green', gotiMissing('retraso PWC', 'el Excel de PWC no trae la columna Delay Days.'))}
+      ${dudeBox(`Auditoría KPMG - FY ${gotiMainFiscalYear(data.kpmg) || data.year}`, 'navy', kpmg.table)}
+      ${dudeBox(`Monitoreo Independiente PWC - FY ${gotiMainFiscalYear(data.pwc) || data.year}`, 'navy', pwc.table)}
+      ${dudeBox('Auditoría KPMG — Tasks en Delay', 'navy', `<div class="dude-split">${kpmg.chart}${dudeTable(delayHeaders, dudeCountryOrder(delayed.map(dudeAuditCountry)).map((country) => line(country, delayed.filter((row) => dudeAuditCountry(row) === country))), { numeric: [1, 2, 3], total: line('Total', delayed), empty: 'Sin tareas con retraso.' })}</div>`)}
+      ${dudeBox('Monitoreo PWC — Tasks en Delay', 'navy', `<div class="dude-split">${pwc.chart}${dudeTable(delayHeaders, [], { empty: 'Sin datos: el Excel de PWC no trae los días de retraso.' })}</div>`)}
     </div>
-    ${dudeBox('Notas importantes · Tareas KPMG a priorizar', 'navy', dudeTable(['Tarea', 'Aplicación', 'País', 'Estado', 'Días de retraso'], delayed.map((row) => [row['Número'], row.Application, dudeCountry(row.Country), row.Estado, gotiNumber(row['Delay Days'])]), { numeric: [4], empty: 'Sin tareas con retraso.' }))}
-    ${dudeNote('Los Excel cargados definen los totales: si la exportación trae solo tareas abiertas, Closed y Verified quedan en "-".')}`);
-
-  const internal = gotiTable('DATOS_AUDITORIA_INTERNA');
-  const loaded = (internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length > 0;
-  add(1, 'Auditoría 26054 - Emergencias Sistemas GRIDs', 'Seguimiento de planes de acción: Argentina, Chile y Colombia', loaded ? gotiLastLoad(['Auditoria Interna']) : 'sin archivo', `
-    <div class="goti-columns three">${DUDE_MAIN_COUNTRIES.map((country) => dudeBox(country, 'navy', loaded
-    ? gotiList([`<b>${internal.filter((row) => { const field = findApplicationField(row, 'country') || findApplicationField(row, 'pais'); return field && dudeCountry(row[field]) === country; }).length}</b> registro(s) de auditoría interna. El detalle de planes y vencimientos se habilita al conocer las columnas del archivo.`])
-    : gotiMissing('planes totales, planes ICT, ICT/BSN y vencimientos', 'falta el Excel "Auditoria Interna Enel".'))).join('')}</div>`);
+    ${dudeNotes([
+    'Seguimiento semanal los martes con los System Manager involucrados en la auditoría de KPMG e Independiente.',
+    late.length && `Se solicita priorizar el cierre de las tareas KPMG que presentan retraso: ${late.join(', ')}.`
+  ])}`);
 }
-
-// 5 · BIA / RA
+// Diapositivas 4 a 6 · Auditoría 26054, una por país
+function dudeInternalAudit(data, add) {
+  const loaded = (internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length > 0;
+  const missing = 'Sin datos: falta el Excel "Auditoria Interna Enel".';
+  DUDE_MAIN_COUNTRIES.forEach((country) => {
+    const rows = data.internal.filter((row) => { const field = findApplicationField(row, 'country') || findApplicationField(row, 'pais'); return field && dudeCountry(row[field]) === country; });
+    const message = loaded ? `${rows.length} registro(s) cargados. El detalle se habilita al conocer las columnas del archivo.` : missing;
+    add(1, 'Auditoría 26054 - Emergencias Sistemas GRIDs', `${country} - Seguimientos planes de acción`, loaded ? gotiLastLoad(['Auditoria Interna']) : 'sin archivo', `
+      <div class="dude-wide-left"><div>
+        <div class="goti-tiles">${gotiTile('s/d', 'Planes totales', '')}${gotiTile('s/d', 'Planes asignados a ICT', '')}${gotiTile('s/d', 'Planes asignados a ICT/BSN', '')}</div>
+        ${dudeBox('Fecha de finalización de tareas por planes', 'navy', `<p class="dude-sub">Cantidad de tareas con cierre previsto por periodo</p><p class="dude-empty">${escapeHtml(message)}</p>`)}
+      </div><div>
+        ${dudeBox('Distribución tareas por asignación', 'navy', `<p class="dude-sub">Participación por ICT, ICT/BSN y BSN</p><p class="dude-empty">${escapeHtml(message)}</p>`)}
+        ${dudeBox('MENSAJE CLAVE', 'orange', `<p class="dude-empty">${escapeHtml(message)}</p>`)}
+      </div></div>`, country);
+  });
+}
+// Diapositiva 7 · BIA/RA y obsolescencia
 function dudeMissingDate(data, field) { return data.active.filter((row) => !row[field]); }
 function dudeBiaRa(data, add) {
   const bia = dudeMissingDate(data, 'BIA Validity Date');
   const ra = dudeMissingDate(data, 'Risk Analysis Validity Date');
   const both = bia.filter((row) => ra.includes(row)).length;
-  const countries = dudeCountryOrder([...bia, ...ra].map((row) => dudeCountry(row.Country)));
-  const entries = (rows) => countries.map((country) => { const count = rows.filter((row) => dudeCountry(row.Country) === country).length; return [country, count, dudePercent(count, rows.length)]; });
-  const share = (rows) => dudePercent(rows.filter((row) => ['Chile', 'Colombia'].includes(dudeCountry(row.Country))).length, rows.length);
-  add(5, 'BIA/RA faltantes y obsolescencia tecnológica', 'APM activos sin fecha de validez de BIA o Risk Analysis', data.loads.apm, `
-    <div class="goti-tiles four">${gotiTile(bia.length, 'Sin BIA', '')}${gotiTile(ra.length, 'Sin RA', '', 'red')}${gotiTile(both, 'Sin ambos', '', 'purple')}${gotiTile('s/d', 'Con obsolescencia', 'Sin fuente cargada', 'green')}</div>
-    <div class="goti-columns three">
-      ${dudeBox('BIA faltantes por país', 'navy', dudeBars(entries(bia)))}
-      ${dudeBox('Risk Analysis faltantes por país', 'red', dudeBars(entries(ra), 'red'))}
-      ${dudeBox('Obsolescencia tecnológica', 'green', gotiMissing('sistemas propuestos para TUP', 'en la presentación se escribe a mano; ningún Excel trae esa lista.'))}
+  const count = (rows, country) => rows.filter((row) => dudeCountry(row.Country) === country).length;
+  const share = (rows) => dudePercent(count(rows, 'Chile') + count(rows, 'Colombia'), rows.length);
+  const groups = dudeCountryOrder([...bia, ...ra].map((row) => dudeCountry(row.Country))).map((country) => [country === GOTI_REGIONAL ? 'Multipaís' : country, [count(bia, country), count(ra, country)]]);
+  add(1, 'BIA/RA faltantes y obsolescencia tecnológica', 'Sistemas relevantes para energizarse, con acciones de actualización en curso', data.loads.apm, `
+    <div class="dude-wide-left"><div>
+      <div class="goti-tiles four">${gotiTile(bia.length, 'Sin BIA', '')}${gotiTile(ra.length, 'Sin RA', '', 'red')}${gotiTile(both, 'Sin ambos', '', 'purple')}${gotiTile('s/d', 'Con obsolescencia', '', 'orange')}</div>
+      ${dudeBox('BIA y Risk Analysis faltantes por país', 'navy', `<p class="dude-sub">Número y participación sobre el total de cada categoría</p>${dudeColumns(groups, [['Sin BIA', '#0077a8'], ['Sin RA', '#e3000f']], (value, index) => `${value} | ${dudePercent(value, (index ? ra : bia).length)}`)}`)}
     </div>
-    ${bia.length || ra.length ? dudeNote(`Chile y Colombia concentran ${share(bia)} de los BIA faltantes y ${share(ra)} de los RA faltantes. El detalle de los sistemas está en los anexos.`) : ''}`);
-  dudeRiskControls(data, add);
+      ${dudeBox('Obsolescencia tecnológica', 'orange', `<p class="dude-sub">Sistemas propuestos para inclusión y seguimiento en TUP</p><p class="dude-empty">${DUDE_NO_SOURCE}</p>`)}
+    </div>
+    ${dudeNotes([(bia.length || ra.length) && `Chile y Colombia concentran ${share(bia)} de los BIA faltantes y ${share(ra)} de los RA faltantes`, 'Detalle de los sistemas en los anexos de esta presentación'])}`);
 }
 
-// Archivo y período de una carga: un nombre terminado en "oct2026.xlsx" → "octubre 2026". Sin mes en el nombre, la fecha de carga.
-function dudePeriod(historyType) {
-  const record = latestLoadRecord(historyType);
-  if (!record) return 'sin archivo';
-  const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  const match = normalizeHeader(record.Archivo).match(/(?:^|[^a-z])(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*[ _-]*(20\d{2})/);
-  return match ? `${months.find((month) => month.startsWith(match[1]))} ${match[2]}` : dudeDate(record['Fecha ultima carga']);
-}
+// Diapositivas 9 a 13 · Patching. El país sale del código APM en la CMDB.
 function dudeSoftwareSum(rows) { return ['Java Managed', 'Java Not Managed', 'SW Other'].reduce((total, column) => total + dudeSum(rows, column), 0); }
-
-// 2 · Patching. El país sale del código APM en la CMDB.
-const DUDE_REBOOT_STATES = [['To be Included', 'lilac'], ['Reboot After Patching', 'ok'], ['Not Patched', 'orange'], ['No Reboot 1-30 Days', 'warn'], ['No Reboot +30 Days', 'red'], ['In Exception', 'sky']];
-const DUDE_REBOOT_DONE = ['reboot after patching', 'in exception'];
-function dudeAutomatic(data, add, country) {
-  const automatic = data.servers.filter((row) => gotiNumber(row['OS Linux Automatic Tot.']) > 0);
-  const byCountry = dudeCountryOrder(automatic.map(country)).map((name) => { const rows = automatic.filter((row) => country(row) === name); return [name, rows.length, `servidores · ${gotiFormat(dudeSum(rows, 'OS Linux Automatic Tot.'))} vuln.`]; });
-  const pending = data.automatic.filter((row) => !DUDE_REBOOT_DONE.includes(normalizeHeader(row.State)));
-  const period = dudePeriod('Patching automatico');
-  const states = (rows) => {
-    const known = DUDE_REBOOT_STATES.map(([state, tone]) => [state, rows.filter((row) => normalizeHeader(row.State) === normalizeHeader(state)).length, '', tone]);
-    const others = gotiCountBy(rows.filter((row) => !DUDE_REBOOT_STATES.some(([state]) => normalizeHeader(state) === normalizeHeader(row.State))), (row) => row.State);
-    return [...known, ...others].filter(([, value]) => value);
-  };
-  const max = Math.max(...dudeCountryOrder(data.automatic.map(country)).flatMap((name) => states(data.automatic.filter((row) => country(row) === name)).map(([, value]) => value)), 1);
-  const reboot = data.automatic.length ? `
-    <div class="goti-tiles four">${[...DUDE_MAIN_COUNTRIES, DUDE_OTHER_BLOCK].map((block, index) => gotiTile(gotiFormat(pending.filter((row) => dudeBlock(data.app(row['APM Code'])?.Country) === block).length), block, 'Servidores a gestionar', ['navy', 'red', 'orange', 'purple'][index])).join('')}</div>
-    ${dudeBox(`Estado de los servidores por país · ${period}`, 'navy', `<div class="dude-state-grid">${dudeCountryOrder(data.automatic.map(country)).map((name) => `<div><h4>${escapeHtml(name)}</h4>${dudeBars(states(data.automatic.filter((row) => country(row) === name)), 'blue', max)}</div>`).join('')}</div>`)}
-    ${dudeBox(`Servidores a gestionar · ${gotiFormat(pending.length)}`, 'red', dudeTable(['País', 'System Manager', 'APM Code', 'Application', 'Server', 'Estado', 'Último patching', 'Reinicio'], dudeCountryOrder(pending.map(country)).flatMap((name) => pending.filter((row) => country(row) === name)).map((row) => [country(row), data.app(row['APM Code'])?.['System Manager'] || row['System Manager'], row['APM Code'], row.Application, row.Server, row.State, row['Last Patching Date'], row['Reboot Date']]), { tone: 'critical' }))}
-    ${dudeNote('"A gestionar" son todos los estados salvo Reboot After Patching e In Exception.')}`
-    : dudeBox('Estado de reinicio de los servidores', 'green', gotiMissing('Reboot After Patching, Not Patched, No Reboot y To be Included', data.loaded('DATOS_PATCHING_AUTOMATICO') ? 'no hay servidores de tus aplicaciones en el archivo.' : 'ningún Excel oficial trae el estado de reinicio.'));
-  add(2, 'Patching Program - QUALYS · Operating System Automático', 'Servidores pendientes de remediación', data.automatic.length ? period : data.loads.patch, `${reboot}
-    ${dudeBox(`Servidores con vulnerabilidades automáticas · archivo de servidores cargado el ${data.loads.patch}`, 'navy', dudeBars(byCountry))}`);
-}
-// Compara el Excel de servidores actual con el de un mes anterior, con las mismas fórmulas.
-function dudeMonthComparison(data, current, previous) {
-  if (!data.loaded('DATOS_PATCHING_ANTERIOR')) return gotiMissing('comparación con el mes anterior', 'no hay un Excel oficial con los datos del mes anterior.');
-  const manual = (rows) => dudeSum(rows, 'OS Linux Manual Tot.');
-  const lines = [
-    ['Operating System Manual · servidores', (rows) => rows.filter((row) => gotiNumber(row['OS Linux Manual Tot.']) > 0).length],
-    ['Operating System Manual · vulnerabilidades', manual],
-    ['Operating System Manual · sin plan', (rows) => manual(rows) - dudeSum(rows, 'Tot. OS Linux Manual Planned')],
-    ['Software Server · servidores', (rows) => rows.filter((row) => dudeSoftwareSum([row]) > 0).length],
-    ['Software Server · vulnerabilidades', dudeSoftwareSum]
-  ];
-  return dudeTable(['Indicador', dudePeriod('Patching mes anterior'), 'Archivo actual', 'Variación'], lines.map(([label, measure]) => {
-    const before = measure(previous);
-    const now = measure(current);
-    const change = now - before;
-    return [label, gotiFormat(before), gotiFormat(now), { html: `<b class="${change > 0 ? 'dude-up' : change < 0 ? 'dude-down' : ''}">${change > 0 ? '↑ +' : change < 0 ? '↓ −' : '= '}${gotiFormat(Math.abs(change))}</b>` }];
-  }), { numeric: [1, 2, 3] });
-}
+function dudeServersOf(data, block) { return data.servers.filter((row) => dudeBlock(data.app(row['APM Code'])?.Country) === block); }
 function dudePatching(data, add) {
+  const automatic = data.servers.filter((row) => gotiNumber(row['OS Linux Automatic Tot.']) > 0);
   const country = (row) => dudeCountry(data.app(row['APM Code'])?.Country);
-  dudeAutomatic(data, add, country);
-  // Una fila por APM y Tag Type (y software), como en la presentación.
-  const group = (rows, extra = () => '') => {
+  const names = [...new Set(automatic.map(country))].sort((a, b) => b.localeCompare(a, 'es'));
+  add(2, 'Patching Program - QUALYS', 'Estado de vulnerabilidades ICT Argentina, Chile, Colombia y Regional - Pendientes de remediación', data.loads.patch, `
+    <div class="dude-wide-left">
+      ${dudeBox('Operating System Automática · servidores con vulnerabilidades', 'navy', `${dudeBars(names.map((name) => [name, automatic.filter((row) => country(row) === name).length]))}<p class="dude-empty">Sin datos de To be Included, Reboot After Patching, Not Patched, No Reboot e In Exception: ningún Excel oficial trae el estado de reinicio.</p>`)}
+      ${dudeBox('Totales a Gestionar', 'orange', `<div class="dude-flags">${DUDE_BLOCKS.map((block) => `<div>${dudeFlag(block)}<span>${escapeHtml(block)}</span><strong>${gotiFormat(dudeServersOf(data, block).filter((row) => automatic.includes(row)).length)} Server</strong></div>`).join('')}</div>`)}
+    </div>
+    ${dudeNote('Sin el estado de reinicio, "Totales a Gestionar" cuenta todos los servidores con vulnerabilidades automáticas abiertas.')}`);
+  // Una fila por APM y Tag Type, como en la presentación.
+  const group = (rows) => {
     const groups = new Map();
-    rows.forEach((row) => { const key = `${normalizeApmCode(row['APM Code'])}|${row['Tag Type'] ?? ''}|${extra(row)}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(row); });
+    rows.forEach((row) => { const key = `${normalizeApmCode(row['APM Code'])}|${row['Tag Type'] ?? ''}`; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(row); });
     return [...groups.values()];
   };
-  const base = ([row]) => [data.app(row['APM Code'])?.['System Manager'] || row['System Manger'] || row['System Manager'], row['APM Code'], row.Application, row['Tag Type']];
-  const software = [['Java Managed', 'Java gestionado'], ['Java Not Managed', 'Java no gestionado'], ['SW Other', 'Otro software']];
-  const blank = (count) => Array(count).fill({ html: '' });
-  [...DUDE_MAIN_COUNTRIES, DUDE_OTHER_BLOCK].forEach((block) => {
-    const inBlock = (row) => dudeBlock(data.app(row['APM Code'])?.Country) === block;
-    const servers = data.servers.filter(inBlock);
+  const base = ([row]) => [data.app(row['APM Code'])?.['System Manager'] || row['System Manger'], row['APM Code'], row.Application, row['Tag Type']];
+  const month = (now) => `<div class="dude-months"><div><span>Archivo actual</span><strong>${now}</strong></div><div class="old"><span>Mes anterior</span><strong>s/d</strong></div></div>`;
+  DUDE_BLOCKS.forEach((block) => {
+    const servers = dudeServersOf(data, block);
     const manual = servers.filter((row) => gotiNumber(row['OS Linux Manual Tot.']) > 0);
-    const withoutPlan = (rows) => dudeSum(rows, 'OS Linux Manual Tot.') - dudeSum(rows, 'Tot. OS Linux Manual Planned');
-    const manualRows = group(manual).map((rows) => [...base(rows), dudeSum(rows, 'OS Linux Manual Patchable'), dudeSum(rows, 'OS Linux Manual Tot.'), withoutPlan(rows)]).sort((a, b) => b[5] - a[5]);
     const softwareServers = servers.filter((row) => dudeSoftwareSum([row]) > 0);
-    const listed = data.software.filter((row) => inBlock(row) && !String(row['Treatment Type'] ?? '').trim());
-    let softwareBox;
-    if (data.loaded('DATOS_PATCHING_SOFTWARE')) {
-      const rows = group(listed, (row) => row.Software).map((list) => [...base(list), list[0].Software, list.length]).sort((a, b) => b[5] - a[5]);
-      softwareBox = dudeBox(`Software Server · pendientes de plan · ${dudePeriod('Patching software')}`, 'green', dudeTable(['System Manager', 'APM Code', 'Application', 'Tag Type', 'Software', 'Recuento de Server'], rows, { numeric: [5], tone: 'greenish', total: ['Total', ...blank(4), listed.length], empty: 'Sin software pendiente de plan.' }))
-        + dudeNote(`El recuento suma una fila por hallazgo, como en la presentación; corresponde a ${new Set(listed.map((row) => row.Server)).size} servidores distintos. No incluye los que tienen tratamiento o excepción.`);
-    } else {
-      const rows = software.flatMap(([column, label]) => group(servers.filter((row) => gotiNumber(row[column]) > 0)).map((list) => [...base(list), label, list.length, dudeSum(list, column)])).sort((a, b) => b[5] - a[5] || b[6] - a[6]);
-      softwareBox = dudeBox('Software Server', 'green', dudeTable(['System Manager', 'APM Code', 'Application', 'Tag Type', 'Software', 'Servidores', 'Vuln.'], rows, { numeric: [5, 6], tone: 'greenish', total: ['Total (servidores distintos)', ...blank(4), softwareServers.length, dudeSoftwareSum(servers)] }))
-        + dudeNote('Ningún Excel oficial trae el nombre del software (Splunk, Oracle Java, Chrome…).');
-    }
-    add(2, `Estado de vulnerabilidades ICT ${block}`, 'Patching Program - QUALYS · Pendientes de planes de remediación', data.loads.patch, `
-      <div class="goti-tiles two">${gotiTile(`${gotiFormat(manual.length)} / ${gotiFormat(dudeSum(manual, 'OS Linux Manual Tot.'))}`, 'Operating System Manual', 'Servidores / vulnerabilidades')}${gotiTile(`${gotiFormat(softwareServers.length)} / ${gotiFormat(dudeSoftwareSum(servers))}`, 'Software Server', 'Servidores / vulnerabilidades', 'green')}</div>
-      ${dudeBox('Comparación con el mes anterior', 'purple', dudeMonthComparison(data, servers, data.previous.filter(inBlock)))}
-      ${dudeBox('Operating System Manual', 'navy', dudeTable(['System Manager', 'APM Code', 'Application', 'Tag Type', 'Vuln. parchables', 'Total vuln.', 'Sin plan'], manualRows, { numeric: [4, 5, 6], total: ['Total', ...blank(3), dudeSum(manual, 'OS Linux Manual Patchable'), dudeSum(manual, 'OS Linux Manual Tot.'), withoutPlan(manual)] }))}
-      ${softwareBox}`);
+    const manualRows = group(manual).map((rows) => [...base(rows), dudeSum(rows, 'OS Linux Manual Patchable'), dudeSum(rows, 'OS Linux Manual Tot.')]).sort((a, b) => b[5] - a[5]);
+    const softwareRows = ['Java Managed', 'Java Not Managed', 'SW Other'].flatMap((column) => group(servers.filter((row) => gotiNumber(row[column]) > 0)).map((rows) => [...base(rows), column, rows.length])).sort((a, b) => b[5] - a[5]);
+    const total = dudeSum(manual, 'OS Linux Manual Tot.');
+    const planned = dudeSum(manual, 'Tot. OS Linux Manual Planned');
+    add(2, 'Patching Program - QUALYS', `Estado de vulnerabilidades ICT ${block} - Pendientes de planes de remediación`, data.loads.patch, `
+      <h3 class="dude-heading">Operating System Manual</h3>
+      <div class="dude-patch">${dudeTable(['System Manager', 'APM Code', 'Application', 'Tag Type', 'Suma Pat Vulns', 'Suma de N. Tot. Vulns'], manualRows, { numeric: [4, 5], tone: 'plain', total: ['Total', ...dudeBlankCells(3), gotiFormat(dudeSum(manual, 'OS Linux Manual Patchable')), gotiFormat(total)] })}${month(`${gotiFormat(total)} Vuln`)}</div>
+      <h3 class="dude-heading">Software Server</h3>
+      <div class="dude-patch">${dudeTable(['System Manager', 'APM Code', 'Application', 'Tag Type', 'Software', 'Recuento de Server'], softwareRows, { numeric: [5], tone: 'plain', total: ['Total', ...dudeBlankCells(4), gotiFormat(softwareServers.length)] })}${month(`${gotiFormat(softwareServers.length)} Server<br>${gotiFormat(dudeSoftwareSum(servers))} Vuln`)}</div>
+      ${dudeNote(`Del total de Operating System Manual, ${gotiFormat(planned)} ya tienen plan y ${gotiFormat(total - planned)} siguen pendientes. El Excel solo separa el software en Java Managed, Java Not Managed y SW Other; un servidor puede estar en más de un tipo, y el total lo cuenta una vez.`)}`, block);
   });
 }
-// 5 · Controles RA sin plan
-function dudeRiskControls(data, add) {
-  const title = 'Monitoreo RA – Controles sin plan de remediación';
-  const subtitle = 'Detalle por APM de los controles sin planes de acción pendientes';
-  if (!data.loaded('DATOS_RA_CONTROLES')) { add(5, title, subtitle, 'sin archivo', gotiMissing('controles RA', 'ningún Excel oficial trae los controles sin tratamiento por país.')); return; }
-  const rows = data.controls;
-  const isPartial = (row) => normalizeHeader(row.Estado).startsWith('parcial');
-  const relevance = (code) => { const app = data.app(code); return [['ICR Relevant', 'ICR'], ['Data protection relevant', 'GDPR']].filter(([field]) => ['true', 'yes', 'si', 'verdadero'].includes(normalizeHeader(app?.[field]))).map(([, label]) => label).join(' · '); };
-  const count = (list) => { const partial = list.filter(isPartial).length; return [list.length - partial, partial, list.length]; };
-  const countries = dudeCountryOrder(rows.map((row) => dudeCountry(row.Country)));
-  const groups = gotiGroupByCode(rows, 'APM Code', 'APM Code').sort((a, b) => b.rows.length - a.rows.length);
-  const relevantControls = groups.filter((group) => relevance(group.code)).reduce((total, group) => total + group.rows.length, 0);
-  add(5, title, subtitle, dudePeriod('Controles RA sin plan'), `
-    <div class="goti-tiles">${gotiTile(gotiFormat(rows.length), 'Controles sin plan', '', 'red')}${gotiTile(gotiFormat(groups.length), 'APM con controles pendientes', '')}${gotiTile(gotiFormat(relevantControls), 'En APM relevantes', 'ICR o GDPR según la CMDB', 'purple')}</div>
-    <div class="goti-columns two">
-      ${dudeBox('Controles RA sin tratamiento por país', 'red', dudeBars(countries.map((name) => [name, rows.filter((row) => dudeCountry(row.Country) === name).length]), 'red'))}
-      ${dudeBox('Incumplimiento por país', 'navy', dudeTable(['País', 'Sin cumplimiento', 'Parcial', 'Total'], countries.map((name) => [name, ...count(rows.filter((row) => dudeCountry(row.Country) === name))]), { numeric: [1, 2, 3], total: ['Total general', ...count(rows)] }))}
-    </div>
-    ${dudeBox('Detalle por APM', 'navy', dudeTable(['País', 'APM Code', 'Aplicación', 'System Manager', 'Relevancia', 'Sin cumplimiento', 'Parcial', 'Total'], groups.map((group) => [dudeCountry(group.rows[0].Country), group.code, data.app(group.code)?.Nombre, data.manager(group.code), relevance(group.code), ...count(group.rows)]), { numeric: [5, 6, 7], total: ['Total', ...blankCells(4), ...count(rows)], empty: 'Sin controles pendientes.' }))}
-    ${dudeNote('Se debe ingresar a cada RA y registrar un plan de remediación por cada control que no se cumple o se cumple de forma parcial.')}`);
-}
-function blankCells(count) { return Array(count).fill({ html: '' }); }
-// 8 · Anexo de patching: resumen de los listados de detalle y DevSecOps
-function dudePatchingAnnex(data, add) {
-  const country = (code) => dudeBlock(data.app(code)?.Country);
-  const lists = [
-    ['Servidores automáticos', 'Patching automatico', data.automatic, 'APM Code', 'DATOS_PATCHING_AUTOMATICO'],
-    ['Servidores manuales', 'Patching manual', data.manual, 'Apm Code', 'DATOS_PATCHING_MANUAL'],
-    ['Software por servidor', 'Patching software', data.software, 'APM Code', 'DATOS_PATCHING_SOFTWARE'],
-    ['Servidores · mes anterior', 'Patching mes anterior', data.previous, 'APM Code', 'DATOS_PATCHING_ANTERIOR'],
-    ['DevSecOps · librerías', 'DevSecOps librerias', data.libraries, 'APM Code', 'DATOS_PATCHING_DECVSECOPS']
-  ];
-  const blocks = [...DUDE_MAIN_COUNTRIES, DUDE_OTHER_BLOCK];
-  const groups = gotiGroupByCode(data.libraries, 'APM Code', 'APM Name').sort((a, b) => b.rows.length - a.rows.length);
-  const measure = (rows) => { const critical = rows.filter((row) => /critic/.test(normalizeHeader(row.Severity))).length; return [critical, rows.length - critical, rows.length, new Set(rows.map((row) => row.Repository)).size]; };
-  const manualRows = data.manual.filter((row) => !String(row.Treatment ?? '').trim()).sort((a, b) => gotiNumber(b['N. Tot. Vulns']) - gotiNumber(a['N. Tot. Vulns']));
-  add(8, 'Patching Program - QUALYS · Archivos de detalle', 'Registros por país de cada listado, manuales por servidor y librerías de DevSecOps', data.loaded('DATOS_PATCHING_DECVSECOPS') ? dudePeriod('DevSecOps librerias') : 'sin archivo', `
-    ${dudeBox('Listados cargados', 'navy', dudeTable(['Listado', 'Período', ...blocks, 'Total'], lists.map(([label, history, rows, column, table]) => [label, data.loaded(table) ? dudePeriod(history) : 'sin archivo', ...blocks.map((block) => gotiFormat(rows.filter((row) => country(row[column]) === block).length)), gotiFormat(rows.length)]), { numeric: [2, 3, 4, 5, 6] }))}
-    ${data.loaded('DATOS_PATCHING_MANUAL') ? dudeBox(`Operating System Manual por servidor, sin tratamiento · ${dudePeriod('Patching manual')}`, 'navy', dudeTable(['País', 'System Manager', 'APM Code', 'Application', 'Server', 'Tag Type', 'Vuln. parchables', 'Total vuln.'], manualRows.map((row) => [dudeCountry(data.app(row['Apm Code'])?.Country), data.app(row['Apm Code'])?.['System Manager'] || row['System Manager'], row['Apm Code'], row.Application, row.Server, row['Tag Type'], row['N. Patchable Vulns'], row['N. Tot. Vulns']]), { numeric: [6, 7], total: ['Total', ...blankCells(5), dudeSum(manualRows, 'N. Patchable Vulns'), dudeSum(manualRows, 'N. Tot. Vulns')] })) : ''}
-    ${dudeBox('DevSecOps · vulnerabilidades en librerías por APM', 'green', data.loaded('DATOS_PATCHING_DECVSECOPS')
-    ? dudeTable(['País', 'APM Code', 'Aplicación', 'System Manager', 'Críticas', 'Altas', 'Total', 'Repositorios'], groups.map((group) => [dudeCountry(data.app(group.code)?.Country), group.code, group.name, data.app(group.code)?.['System Manager'] || group.rows[0]['System Manager'], ...measure(group.rows)]), { numeric: [4, 5, 6, 7], tone: 'greenish', total: ['Total', ...blankCells(3), ...measure(data.libraries)], empty: 'Sin librerías vulnerables.' })
-    : gotiMissing('librerías', 'ningún Excel oficial trae las librerías.'))}
-    ${dudeNote('En DevSecOps se cuenta cada fila del Excel: una misma vulnerabilidad se repite si aparece en varios repositorios o rutas.')}`);
+
+// Diapositivas 15 y 16 · CERT
+function dudeCert(data, add) {
+  add(4, 'Incidencias Cyber CERT', 'Incidencias en curso', 'sin archivo', `
+    ${dudeCallout(['Al día de hoy se está trabajando para cumplir con las fechas planificadas, se mantiene monitoreo constante'])}
+    <h3 class="dude-heading">Incidencias en curso con planificación</h3>
+    ${dudeTable(['N° Plan', 'CRISE', 'Estado', 'Descripción incidencia', 'País', 'Fecha planificación'], [], { empty: DUDE_NO_SOURCE })}
+    <h3 class="dude-heading">War Room TEAMS ante posible seguimiento de incidencias Cyber Security</h3>
+    ${gotiList(['Chile', 'Argentina', 'Colombia'].map((country) => `War Room Cyber Incidencias ICT ${country}`))}`);
+  add(4, 'Incidencias Cyber CERT', 'Eventos / Notificaciones', 'sin archivo', `
+    ${dudeCallout(['Diariamente CERT crea o actualiza notificaciones asociadas a eventos, sobre las que vamos solicitando vuestro feedback'])}
+    ${dudeTable(['Number', 'Producto afectado', 'Subject', 'Attention level', 'Environment', 'Category', 'Create Date', 'Comentario'], [], { empty: DUDE_NO_SOURCE })}`);
 }
 
-// 3 · Hacking ético
+// Diapositivas 18 a 24 · Hacking ético
 function dudeHackingTable(data, rows, tone) {
   const groups = gotiGroupByCode(rows, 'APM_ApplicationCode', 'Application').sort((a, b) => b.rows.length - a.rows.length || a.name.localeCompare(b.name, 'es'));
-  if (!groups.length) return '<p class="dude-empty">Sin vulnerabilidades pendientes de plan.</p>';
-  return `<div class="dude-chart-row">${dudeDonut(groups.map((group) => group.rows.length), tone === 'critical' ? 'Critical' : 'High')}${dudeTable(['Código', 'Aplicación', 'Cant.', 'Último H.E', 'System Manager'], groups.map((group, index) => [
+  const table = dudeTable(['Código', 'Aplicación', 'Cant.', 'First Check Date*', 'System Manager'], groups.map((group, index) => [
     group.code, { html: `<i class="dude-dot" style="background:${dudeColor(index)}"></i>${escapeHtml(group.name)}` }, group.rows.length, dudeDate(data.app(group.code)?.['Last Ethical Hacking Date']), data.manager(group.code)
-  ]), { tone, numeric: [2] })}</div>`;
+  ]), { tone, numeric: [2], empty: 'Sin vulnerabilidades pendientes de plan.' });
+  return `<div class="dude-chart-row"><div><strong>${rows.length} vuln. ${tone === 'critical' ? 'Critical' : 'High'}</strong>${groups.length ? dudeDonut(groups.map((group) => group.rows.length), tone === 'critical' ? 'Critical' : 'High') : ''}</div>${table}</div>`;
 }
 // Tabla de vencimientos: APM y prioridad contra año y trimestre.
 function dudePlanTable(rows) {
@@ -282,105 +233,138 @@ function dudePlanTable(rows) {
   const quarters = [...new Set(rows.map(quarterOf))].sort();
   const years = [...new Set(quarters.map((quarter) => quarter.slice(0, 4)))].map((year) => ({ year, quarters: quarters.filter((quarter) => quarter.startsWith(year)) }));
   const undated = (year) => year === 'Sin ';
-  const cells = (list) => years.map(({ year, quarters: own }) => own.map((quarter) => `<td class="num">${list.filter((row) => quarterOf(row) === quarter).length || ''}</td>`).join('') + (undated(year) ? '' : `<td class="num sub">${list.filter((row) => quarterOf(row).startsWith(year)).length || ''}</td>`)).join('') + `<td class="num"><b>${list.length}</b></td>`;
+  const single = ({ year, quarters: own }) => undated(year) || own.length < 2;
+  const cells = (list) => years.map(({ year, quarters: own }) => own.map((quarter) => `<td class="num">${list.filter((row) => quarterOf(row) === quarter).length || ''}</td>`).join('') + (single({ year, quarters: own }) ? '' : `<td class="num sub">${list.filter((row) => quarterOf(row).startsWith(year)).length || ''}</td>`)).join('') + `<td class="num"><b>${list.length}</b></td>`;
   const groups = gotiGroupByCode(rows, 'APM_ApplicationCode', 'Application').sort((a, b) => a.code.localeCompare(b.code));
   const body = groups.map((group) => {
     const priorities = [['Critical', 'C'], ['High', 'H']].map(([label, key]) => [label, group.rows.filter((row) => gotiPriority(row) === key)]).filter(([, list]) => list.length);
     return priorities.map(([label, list], index) => `<tr>${index ? '' : `<td rowspan="${priorities.length}">${escapeHtml(group.code)}</td><td rowspan="${priorities.length}">${escapeHtml(group.name)}</td>`}<td class="dude-${label.toLowerCase()}">${label}</td>${cells(list)}</tr>`).join('');
   }).join('');
-  return `<div class="dude-scroll" tabindex="0"><table class="dude-table blue"><thead><tr><th rowspan="2">APM Code</th><th rowspan="2">Application</th><th rowspan="2">Prioridad</th>${years.map(({ year, quarters: own }) => `<th class="num" colspan="${undated(year) ? 1 : own.length + 1}">${undated(year) ? 'Sin fecha' : year}</th>`).join('')}<th class="num" rowspan="2">Total general</th></tr><tr>${years.map(({ year, quarters: own }) => (undated(year) ? '<th></th>' : `${own.map((quarter) => `<th class="num">${quarter.slice(5)}</th>`).join('')}<th class="num">Total</th>`)).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td colspan="3">Total general</td>${cells(rows)}</tr></tfoot></table></div>`;
+  return `<div class="dude-scroll" tabindex="0"><table class="dude-table blue"><thead><tr><th rowspan="2">APM Code</th><th rowspan="2">Application</th><th rowspan="2">Prioridad</th>${years.map(({ year, quarters: own }) => `<th class="num" colspan="${single({ year, quarters: own }) ? 1 : own.length + 1}">${undated(year) ? 'Sin fecha' : year}</th>`).join('')}<th class="num" rowspan="2">Total general</th></tr><tr>${years.map(({ year, quarters: own }) => (undated(year) ? '<th></th>' : `${own.map((quarter) => `<th class="num">${quarter.slice(5)}</th>`).join('')}${single({ year, quarters: own }) ? '' : '<th class="num">Total</th>'}`)).join('')}</tr></thead><tbody>${body}</tbody><tfoot><tr><td colspan="3">Total general</td>${cells(rows)}</tr></tfoot></table></div>`;
 }
 function dudePlannedRows(data) {
   return gotiGroupByCode(data.planned, 'APM_ApplicationCode', 'Application').map((group) => ({ group, country: dudeCountry(group.rows[0].APM_Countries), manager: group.rows[0].APM_System_Manager || data.manager(group.code), days: dudeSum(group.rows, 'Days in New') }));
 }
+const DUDE_PLANNED_NOTES = ['Aseguremos que se realice el chequeo o el re chequeo en la fecha planificada', 'Por favor estar atentos a la herramienta Cyber Assurance Tool.'];
 function dudeHacking(data, add) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  [...DUDE_MAIN_COUNTRIES, DUDE_OTHER_BLOCK].forEach((block) => {
+  DUDE_BLOCKS.forEach((block) => {
     const pending = data.withoutPlan.filter((row) => dudeBlock(row.APM_Countries) === block);
     const planned = data.withPlan.filter((row) => dudeBlock(row.APM_Countries) === block);
-    const critical = pending.filter((row) => gotiPriority(row) === 'C');
-    const high = pending.filter((row) => gotiPriority(row) === 'H');
-    const overdue = planned.filter((row) => { const date = gotiToDate(row['Expected end date']); return date && date < today; }).length;
     add(3, 'Plan Hacking Ético y vulnerabilidades', `Hacking Éticos ${data.year}, estado de vulnerabilidades ICT ${block}`, data.loads.he, `
-      ${dudeBox(`Vulnerabilidades SIN PLAN de acción · ${critical.length} vuln. Critical`, 'red', dudeHackingTable(data, critical, 'critical'))}
-      ${dudeBox(`Vulnerabilidades SIN PLAN de acción · ${high.length} vuln. High`, 'yellow', dudeHackingTable(data, high, 'high'))}
-      ${dudeBox(`Vulnerabilidades CON PLAN de acción · ${planned.length} vuln.`, 'navy', dudePlanTable(planned))}
-      ${overdue ? `<p class="goti-footnote goti-alert">${overdue} vulnerabilidad(es) con plan tienen la fecha comprometida ya vencida.</p>` : ''}
-      ${dudeNote('Definir plan y fecha de remediación para las vulnerabilidades Critical/High pendientes. "Último H.E" sale de la CMDB (Last Ethical Hacking Date), porque el Excel de hacking ético no trae First Check Date.')}`);
+      <div class="goti-columns two dude-top"><div>
+        <h3 class="dude-heading">Vulnerabilidades SIN PLAN de acción</h3>
+        ${dudeHackingTable(data, pending.filter((row) => gotiPriority(row) === 'C'), 'critical')}
+        ${dudeHackingTable(data, pending.filter((row) => gotiPriority(row) === 'H'), 'high')}
+        ${dudeCallout(['Definir plan y fecha de remediación para vulnerabilidades Critical/High pendientes', 'Ingresar a planes en Cyber Assurance Tool'])}
+      </div><div>
+        <h3 class="dude-heading">Vulnerabilidades CON PLAN de acción</h3>
+        ${dudePlanTable(planned)}
+      </div></div>
+      ${dudeNote('* Los Excel de hacking ético no traen First Check Date; se muestra la última fecha de hacking ético de la CMDB (Last Ethical Hacking Date).')}`, block);
   });
   const annual = data.planned.filter((row) => normalizeHeader(row.Reason).includes('annual plan'));
   const annualApps = gotiGroupByCode(annual, 'APM_ApplicationCode', 'Application').length;
-  add(3, `Recordatorio HE ${data.year} - Planificados y pendientes de ejecutar`, `${annualApps} APM pendientes de ejecución de Hacking Ético – Plan ${data.year}`, data.loads.he, `
-    ${dudeTable(['APM Code', 'Nombre', 'País', 'Status EH', 'Ticket AT', 'System Manager'], annual.map((row) => [row.APM_ApplicationCode, row.Application, dudeCountry(row.APM_Countries), row.State, row['EH Plan'], row.APM_System_Manager || data.manager(row.APM_ApplicationCode)]))}
-    ${dudeNote('Aseguremos que se realice el chequeo o el re chequeo en la fecha planificada. Incluye las actividades con Reason "Annual Plan"; el listado completo está en los anexos.')}`);
-  add(3, 'Cartas a Proveedores por Vulnerabilidades Critical/High', 'Envío de cartas por APM', 'sin archivo', gotiMissing('cartas a proveedores', 'ningún Excel trae el registro de cartas enviadas.'));
+  add(3, `Recordatorio HE ${data.year} - Planificados y pendientes de ejecutar.`, `${annualApps} APM Pendientes de Ejecución de Hacking Ético – PLAN ${data.year}`, data.loads.he, `
+    ${dudeTable(['APM Code', 'Nome', 'Country', 'STATUS EH', 'TICKET AT', 'System Manager'], annual.map((row) => [row.APM_ApplicationCode, row.Application, dudeCountry(row.APM_Countries), row.State, row['EH Plan'], row.APM_System_Manager || data.manager(row.APM_ApplicationCode)]))}
+    ${dudeCallout(DUDE_PLANNED_NOTES)}`);
+  add(3, 'Cartas a Proveedores por Vulnerabilidades Critical/High', 'Envío de cartas por APM', 'sin archivo', `
+    ${dudeTable(['APM Code', 'Application', 'País', 'System Manager', 'Envío Carta', 'Comentario System Manager'], [], { tone: 'light', empty: DUDE_NO_SOURCE })}
+    ${dudeCallout(['Por favor enviar a los proveedores y copiar a los responsables de Governance.'])}`);
   const done = ['directly integrated', 'integrated by parent', 'integrated by other do', 'integrated by modules', 'out of scope', 'decommissioned'];
-  const relevant = data.active.filter((row) => ['icr', 'gdpr'].includes(normalizeHeader(row['IMAC / IMOT Priorization'])));
-  const imacPending = relevant.filter((row) => !done.includes(normalizeHeader(row['IMAC/ IMOT status'])));
-  add(3, `MBO ${data.year} | Seguimiento de IMAC`, 'Estatus de implementación IMAC en nuestro perímetro', data.loads.apm, `
-    <div class="goti-columns two">
-      ${dudeBox('Estado IMAC · APM activos', 'navy', dudeBars(gotiCountBy(data.active, (row) => row['IMAC/ IMOT status'])))}
-      ${dudeBox(`APM ICR o GDPR pendientes de integrar · ${imacPending.length}`, 'green', dudeTable(['País', 'APM', 'Nombre APM', 'System Manager', 'Estado IMAC'], imacPending.map((row) => [dudeCountry(row.Country), row['Digital Object Code'], row.Nombre, row['System Manager'], row['IMAC/ IMOT status']]), { tone: 'orange' }))}
-    </div>${dudeNote('La presentación usa la lista del MBO, con fecha de integración y comentarios escritos a mano. Aquí se muestran las APM con prioridad ICR o GDPR según la CMDB.')}`);
+  const imac = data.active.filter((row) => ['icr', 'gdpr'].includes(normalizeHeader(row['IMAC / IMOT Priorization'])) && !done.includes(normalizeHeader(row['IMAC/ IMOT status'])));
+  const order = dudeCountryOrder(imac.map((row) => dudeCountry(row.Country)));
+  imac.sort((a, b) => order.indexOf(dudeCountry(a.Country)) - order.indexOf(dudeCountry(b.Country)));
+  add(3, `MBO ${data.year} | Seguimiento de IMAC y APMs Pendientes de Producción`, 'Estatus implementación IMAC en nuestro perímetro', data.loads.apm, `
+    ${dudeBox('IMAC Integración - ICT Argentina Chile Colombia and CA', 'peach', dudeTable(['País', 'APM', 'Nombre APM', 'System Manager', 'Fecha integración', 'Comentarios'], imac.map((row) => [dudeCountry(row.Country), row['Digital Object Code'], row.Nombre, row['System Manager'], 's/d', row['IMAC/ IMOT status']]), { tone: 'grey', empty: 'Sin APM pendientes de integrar.' }))}
+    ${dudeNote('La lista del MBO y la fecha de integración no vienen en ningún Excel: se muestran las APM ICR o GDPR pendientes de integrar según la CMDB, y en Comentarios su estado IMAC.')}`);
 }
 
-// 4 · CERT, 6 · SpringLAB y 7 · Monitoreo APM
-function dudeCert(data, add) {
-  add(4, 'Incidencias Cyber CERT', 'Incidencias en curso y eventos / notificaciones', 'sin archivo', `
-    <div class="goti-columns two">${dudeBox('Incidencias en curso con planificación', 'navy', gotiMissing('planes CERT', 'falta el Excel con N° de plan, EvNOT, estado, país y fecha.'))}${dudeBox('Eventos / Notificaciones', 'green', gotiMissing('notificaciones EvNOT', 'falta el Excel de notificaciones CERT.'))}</div>`);
+// Diapositiva 26 · Controles RA
+function dudeRiskControls(data, add) {
+  add(5, 'Monitoreo RA – Controles sin plan de remediación', 'Número de controles sin planes de remediación en los RA', 'sin archivo', `
+    ${dudeCallout(['En los RA de nuestro perímetro se detectan controles sin planes de remediación. Para solucionar este pendiente se debe ingresar a cada RA y colocar un plan de remediación por cada control que indicamos que no hacemos o se realiza de forma parcial.'])}
+    <div class="goti-columns two">
+      ${dudeBox('Detalle de los controles sin planes de acción pendientes', 'navy', dudeTable(['País', 'Controles'], DUDE_MAIN_COUNTRIES.map((country) => [country, 's/d']), { numeric: [1], total: ['Total general', 's/d'] }))}
+      ${dudeBox('Controles RA Sin Tratamiento', 'navy', `<p class="dude-empty">${DUDE_NO_SOURCE}</p>`)}
+    </div>
+    ${dudeCallout(['Plan de seguimiento:', 'Nos reuniremos con todos los System Manager involucrados en APM relevantes (ICR, GDPR o BIA Relevante)'])}`);
 }
-function dudeSpringlab(data, add) {
-  const states = gotiCountBy(data.active, (row) => row['Springlab status']).map(([state]) => state);
-  const line = (label, rows) => [label, ...states.map((state) => rows.filter((row) => (String(row['Springlab status'] ?? '').trim() || '(sin dato)') === state).length || '-'), rows.length];
-  add(6, 'SpringLAB adopción', 'APM activos según su estado en SpringLAB', data.loads.apm, `
-    ${dudeTable(['País', ...states, 'Total'], dudeCountryOrder(data.active.map((row) => dudeCountry(row.Country))).map((country) => line(country, data.active.filter((row) => dudeCountry(row.Country) === country))), { numeric: [...states, ''].map((_, index) => index + 1), total: line('Total', data.active) })}
-    ${dudeNote('La presentación nombra este tema en la agenda, pero no trae una diapositiva; se arma con la columna "Springlab status" de la CMDB.')}`);
-}
+
+// Diapositivas 28 y 29 · Monitoreo APM
 function dudeMonitoring(data, add) {
   const isIct = (row) => DUDE_ICT_MANAGED.includes(normalizeHeader(row['Managed by']));
   const ict = data.active.filter(isIct);
-  const entries = (rows) => dudeCountryOrder(rows.map((row) => dudeCountry(row.Country))).map((country) => [country, rows.filter((row) => dudeCountry(row.Country) === country).length]);
-  add(7, 'Monitoreo APM', `Perímetro ICT Argentina, Chile, Colombia y CA · Total ${data.active.length} APM activos`, data.loads.apm, `
-    <div class="goti-tiles">${gotiTile(ict.length, 'APM activos', 'Gestionados por ICT')}${gotiTile(data.active.length - ict.length, 'APM activos', 'Gestionados por negocio o externos', 'orange')}${gotiTile(data.retired.length, 'APM retirados o cancelados', 'Según Estado en la CMDB', 'purple')}</div>
-    <div class="goti-columns three">${dudeBox('Gestionados por ICT', 'navy', dudeBars(entries(ict)))}${dudeBox('Gestionados por negocio o externos', 'orange', dudeBars(entries(data.active.filter((row) => !isIct(row))), 'orange'))}${dudeBox('Retirados o cancelados', 'purple', dudeBars(entries(data.retired), 'purple'))}</div>`);
+  const business = data.active.filter((row) => !isIct(row));
+  const perimeter = 'Perímetro ICT Argentina Chile Colombia CA';
+  const entries = (rows) => { const countries = rows.map((row) => dudeCountry(row.Country)); return [...new Set(countries)].sort((a, b) => b.localeCompare(a, 'es')).map((country) => [country, countries.filter((name) => name === country).length]); };
+  add(7, `Monitoreo APM al ${data.loads.apm}`, perimeter, data.loads.apm, `
+    <p class="dude-total">Total ${data.active.length} APM Activos</p>
+    <div class="goti-columns two">
+      ${dudeBox(`${ict.length} APM Activos – Gestionados por ICT`, 'navy', dudeBars(entries(ict)))}
+      ${dudeBox(`${business.length} APM Activos – Gestionados por negocio o Externos`, 'navy', dudeBars(entries(business)))}
+    </div>
+    <div class="dude-center">${dudeBox(`${data.retired.length} APM Retirados o cancelados`, 'orange', dudeBars(entries(data.retired), 'peach'))}</div>`);
   const inYear = (row, field) => gotiToDate(row[field])?.getFullYear() === data.year;
-  const byDate = (field) => (a, b) => dudeCountry(a.Country).localeCompare(dudeCountry(b.Country), 'es') || gotiToDate(a[field]) - gotiToDate(b[field]);
-  const production = data.active.filter((row) => ['definition', 'validated'].includes(normalizeHeader(row['Lifecycle Status'])) && inYear(row, 'Expected date to production')).sort(byDate('Expected date to production'));
-  const retiring = data.active.filter((row) => inYear(row, 'Expected End of Life')).sort(byDate('Expected End of Life'));
-  add(7, 'Monitoreo APM', `APM que deben pasar a producción o retirarse durante el ${data.year}`, data.loads.apm, `
-    ${dudeBox(`APM que deben pasar a producción durante el ${data.year} · ${production.length}`, 'navy', dudeTable(['País', 'Lifecycle Status', 'System Manager', 'Code APM', 'Nombre', 'Expected date to production'], production.map((row) => [dudeCountry(row.Country), row['Lifecycle Status'], row['System Manager'], row['Digital Object Code'], row.Nombre, dudeDate(row['Expected date to production'])])))}
-    ${dudeBox(`APM a retirar durante el ${data.year} · ${retiring.length}`, 'orange', dudeTable(['Code', 'Nombre', 'System Manager', 'Expected End of Life'], retiring.map((row) => [row['Digital Object Code'], row.Nombre, row['System Manager'], dudeDate(row['Expected End of Life'])]), { tone: 'orange' }))}`);
+  const byDate = (field) => (a, b) => gotiToDate(a[field]) - gotiToDate(b[field]);
+  const production = data.active.filter((row) => ['definition', 'validated'].includes(normalizeHeader(row['Lifecycle Status'])) && inYear(row, 'Expected date to production'));
+  const order = dudeCountryOrder(production.map((row) => dudeCountry(row.Country)));
+  production.sort((a, b) => order.indexOf(dudeCountry(a.Country)) - order.indexOf(dudeCountry(b.Country)) || a['Lifecycle Status'].localeCompare(b['Lifecycle Status']) || byDate('Expected date to production')(a, b));
+  const retiring = data.active.filter((row) => inYear(row, 'Expected End of Life')).sort((a, b) => a['Digital Object Code'].localeCompare(b['Digital Object Code']));
+  // País y estado se escriben solo cuando cambian, como en la presentación.
+  const productionRows = production.map((row, index) => {
+    const before = production[index - 1];
+    const sameCountry = before && dudeCountry(before.Country) === dudeCountry(row.Country);
+    return [sameCountry ? { html: '' } : dudeCountry(row.Country), sameCountry && before['Lifecycle Status'] === row['Lifecycle Status'] ? { html: '' } : row['Lifecycle Status'], row['System Manager'], row['Digital Object Code'], dudeDate(row['Expected date to production'])];
+  });
+  const endOfLife = (row) => (gotiToDate(row['Expected End of Life']) < new Date() ? `** ${dudeDate(row['Expected End of Life'])} **` : dudeDate(row['Expected End of Life']));
+  add(7, `Monitoreo APM al ${data.loads.apm}`, perimeter, data.loads.apm, `
+    <h3 class="dude-heading">APM que deben pasar a producción durante el ${data.year}</h3>
+    ${dudeTable(['Country', 'Lifecycle Status', 'System Manager', 'Code APM', 'Expected date to production'], productionRows)}
+    <h3 class="dude-heading">APM a retirar durante el ${data.year}</h3>
+    ${dudeTable(['Code', 'Nombre', 'System Manager', 'Expected End of Life'], retiring.map((row) => [row['Digital Object Code'], row.Nombre, row['System Manager'], endOfLife(row)]))}
+    ${dudeCallout([`Destacamos APM que deben pasar a producción durante el ${data.year} y además APM que se deben retirar.`])}`);
 }
 
-// 8 · Anexos
+// Diapositivas 31 a 37 · Anexos
 function dudeAnnexes(data, add) {
-  const annex = (title, field) => {
+  const sums = (servers) => [servers.length, dudeSum(servers, 'OS Linux Automatic Tot.'), dudeSum(servers, 'OS Linux Manual Tot.'), dudeSoftwareSum(servers)].map(gotiFormat);
+  add(DUDE_ANNEX, 'Patching Program - QUALYS', 'Resumen del archivo de detalle', data.loads.patch, `
+    ${dudeTable(['País', 'Server', 'Operating System Automática', 'Operating System Manual', 'Software Server'], DUDE_BLOCKS.map((block) => [block, ...sums(dudeServersOf(data, block))]), { numeric: [1, 2, 3, 4], total: ['Total', ...sums(data.servers)] })}
+    ${dudeNote('La presentación adjunta aquí los listados de detalle. Las tres últimas columnas son vulnerabilidades.')}`);
+  const annex = (title, label, field) => {
     const rows = dudeMissingDate(data, field);
-    add(8, title, `${rows.length} objetos digitales activos sin fecha de validez`, data.loads.apm, dudeTable(['Digital Object Code', 'Nombre', 'Estado', 'Lifecycle Status', 'País'], rows.map((row) => [row['Digital Object Code'], row.Nombre, row.Estado, row['Lifecycle Status'], dudeCountry(row.Country)])));
+    const order = dudeCountryOrder(rows.map((row) => dudeCountry(row.Country)));
+    rows.sort((a, b) => order.indexOf(dudeCountry(a.Country)) - order.indexOf(dudeCountry(b.Country)));
+    add(DUDE_ANNEX, title, `Objetos digitales sin fecha de validez de ${label} - actualizado al ${data.loads.apm}`, data.loads.apm, dudeTable(['Digital Object Code', 'Nombre', 'Estado', 'Lifecycle Status', 'Country'], rows.map((row) => [row['Digital Object Code'], row.Nombre, row.Estado, row['Lifecycle Status'], dudeCountry(row.Country)])));
   };
-  dudePatchingAnnex(data, add);
-  annex('BIA pendientes por sistema', 'BIA Validity Date');
-  annex('Risk Analysis pendientes por sistema', 'Risk Analysis Validity Date');
-  const perimeter = (title, rows) => {
+  annex('BIA pendientes por sistema', 'BIA', 'BIA Validity Date');
+  annex('Risk Analysis pendientes por sistema', 'Risk Analysis', 'Risk Analysis Validity Date');
+  // "Application" viene como "NOMBRE [CÓDIGO]"; una fila por aplicación.
+  const audited = (rows) => {
     const groups = new Map();
     rows.forEach((row) => { const key = normalizeHeader(row.Application); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(row); });
-    add(8, title, `${groups.size} aplicaciones con tareas en el Excel cargado`, data.loads.audits, dudeTable(['Código', 'Nombre', 'País', 'Asignado a', 'Digital Enabler', 'System Manager', 'Tareas'], [...groups.values()].map((list) => {
+    return [...groups.values()].map((list) => {
       const text = String(list[0].Application ?? '').trim();
       const code = text.match(/\[([^\]]+)\]\s*$/)?.[1] || '';
-      return [code, text.replace(/\s*\[[^\]]+\]\s*$/, ''), dudeCountry(list[0].Country), [...new Set(list.map((row) => row['Asignado a']).filter(Boolean))].join(', '), data.app(code)?.['Digital Enabler / Staff Referent'], code ? data.manager(code) : '-', list.length];
-    }), { numeric: [6] }) + dudeNote('Solo aparecen las APM que tienen tareas en el archivo; el perímetro completo de la auditoría no viene en ningún Excel.'));
+      return { code: code || text, name: text.replace(/\s*\[[^\]]+\]\s*$/, ''), country: dudeAuditCountry(list[0]), assignee: [...new Set(list.map((row) => row['Asignado a']).filter(Boolean))].join(', '), enabler: data.app(code)?.['Digital Enabler / Staff Referent'], manager: code ? data.manager(code) : '-' };
+    });
   };
-  perimeter(`Auditorías – KPMG perímetro ${data.year}`, data.kpmg);
-  perimeter(`Auditorías – PWC perímetro ${data.year}`, data.pwc);
+  const kpmg = audited(data.kpmg);
+  const pwc = audited(data.pwc);
+  const order = dudeCountryOrder(kpmg.map(({ country }) => country));
+  kpmg.sort((a, b) => order.indexOf(a.country) - order.indexOf(b.country) || a.code.localeCompare(b.code));
+  pwc.sort((a, b) => a.code.localeCompare(b.code));
+  const scope = dudeNote('Solo aparecen las APM con tareas en el Excel; el perímetro completo de la auditoría no viene en ningún archivo.');
+  add(DUDE_ANNEX, `Auditorías – KPMG perímetro ${data.year}`, `${kpmg.length} aplicaciones`, data.loads.audits, dudeTable(['Digital Object Code', 'Nome', 'Country', 'Assignee DV', 'Assignee DE', 'System Manager'], kpmg.map((item) => [item.code, item.name, item.country, item.assignee, item.enabler, item.manager])) + scope);
+  add(DUDE_ANNEX, `Auditorías – PWC perímetro ${data.year}`, `${pwc.length} aplicaciones`, data.loads.audits, dudeTable(['APM', 'In scope KPMG', 'Nome', 'System Manager', 'De Referent', 'Assignee'], pwc.map((item) => [item.code, kpmg.some(({ code }) => code === item.code) ? 'Sí' : 'No', item.name, item.manager, item.enabler, item.assignee])) + scope);
   const planned = dudePlannedRows(data);
-  const headers = ['País', 'Application', 'APM Code', 'System Manager', 'Suma de Days in New'];
+  const headers = ['Countries', 'Application', 'APM Code', 'APM_System_Manager', 'Suma de Days in New'];
   const toRow = ({ group, country, manager, days }) => [country, group.name, group.code, manager, days];
-  const order = dudeCountryOrder(planned.map(({ country }) => country));
-  add(8, `Recordatorio HE ${data.year} - Planificados y pendientes de ejecutar`, `${planned.length} APM pendientes de ejecución de Hacking Ético`, data.loads.he, dudeTable(headers, [...planned].sort((a, b) => order.indexOf(a.country) - order.indexOf(b.country) || a.group.name.localeCompare(b.group.name, 'es')).map(toRow), { tone: 'orange', numeric: [4] }));
+  const countries = dudeCountryOrder(planned.map(({ country }) => country));
+  add(DUDE_ANNEX, `Recordatorio HE ${data.year} - Planificados y pendientes de ejecutar.`, `${planned.length} APM Pendientes de Ejecución de Hacking Ético`, data.loads.he, dudeTable(headers, [...planned].sort((a, b) => countries.indexOf(a.country) - countries.indexOf(b.country) || a.group.name.localeCompare(b.group.name, 'es')).map(toRow), { tone: 'peach', numeric: [4] }) + dudeCallout(DUDE_PLANNED_NOTES));
   const late = planned.filter(({ days }) => days > GOTI_DELAY_LIMIT_DAYS).sort((a, b) => b.days - a.days);
-  add(8, 'Tickets TO BE PLANNED – Ethical Hacking', `${late.length} APM con más de ${GOTI_DELAY_LIMIT_DAYS} días sin respuesta en Cyber Assurance Tool`, data.loads.he, dudeTable(headers, late.map(toRow), { tone: 'orange', numeric: [4] })
-    + dudeNote('Se requiere responder las consultas del equipo de Assurance y finalizar la actividad mediante la opción "Request Validation".'));
+  add(DUDE_ANNEX, 'Tickets TO BE PLANNED – Ethical Hacking', `Tickets con más de ${GOTI_DELAY_LIMIT_DAYS} días sin respuesta en Cyber Assurance Tool`, data.loads.he, dudeTable(headers, late.map(toRow), { tone: 'orange', numeric: [4] })
+    + dudeCallout(['Se requiere responder las consultas del equipo de Assurance y finalizar la actividad mediante la opción “Request Validation”. Hasta completar este paso, no será posible avanzar con los tickets necesarios para la ejecución del EH solicitado.']));
 }
 
 function renderDudeReport() {
@@ -394,15 +378,19 @@ function renderDudeReport() {
   }
   message.textContent = `Formato de la presentación Governance DU/DE, con los datos de los Excel cargados. ${isScopedUser() ? 'Solo se incluyen tus aplicaciones.' : ''}`;
   const slides = [];
-  const add = (section, title, subtitle, updated, body) => slides.push({ section, title, subtitle, updated, body });
-  [dudeAudits, dudePatching, dudeHacking, dudeCert, dudeBiaRa, dudeSpringlab, dudeMonitoring, dudeAnnexes].forEach((build) => build(data, add));
-  let previous = 0;
-  report.innerHTML = `<nav class="dude-agenda" aria-label="Agenda">${DUDE_AGENDA.map((label, index) => `<button type="button" data-dude-section="${index + 1}"><b>${index + 1}</b>${escapeHtml(label)}</button>`).join('')}</nav>`
-    + slides.map(({ section, title, subtitle, updated, body }, index) => {
-      const heading = section === previous ? '' : `<h3 class="dude-section" id="dudeSection${section}"><b>${section}</b>${escapeHtml(DUDE_AGENDA[section - 1])}</h3>`;
-      previous = section;
-      return `${heading}${gotiSlide(index + 1, title, subtitle, updated, body)}`;
-    }).join('');
+  const plain = (section, name, body) => slides.push(`<article class="panel goti-slide dude-plain ${name}" data-dude-start="${section}"><span class="dude-page">${slides.length + 1}</span>${body}</article>`);
+  const agenda = (section) => plain(section, 'agenda', `<h2>Agenda</h2><ol>${DUDE_AGENDA.map((label, index) => `<li${index + 1 === section ? ' class="current" aria-current="true"' : ''}><b>${index + 1}</b>${escapeHtml(label)}</li>`).join('')}</ol>`);
+  const add = (section, title, subtitle, updated, body, flag) => slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
+  const month = new Date().toLocaleDateString('es-CL', { month: 'long' });
+  plain(0, 'cover', `<h2>Seguimiento Governance DU/DE</h2><p>Compliance &amp; Cyber Security</p><p>ICT AR, CL, CO &amp; CA</p><p>${month[0].toUpperCase()}${month.slice(1)} ${data.year}</p>`);
+  // Mismo orden que la presentación: CERT va antes que hacking ético y SpringLAB solo figura en la agenda.
+  [[1, dudeAudits, dudeInternalAudit, dudeBiaRa], [2, dudePatching], [4, dudeCert], [3, dudeHacking], [5, dudeRiskControls], [7, dudeMonitoring]].forEach(([section, ...builders]) => {
+    agenda(section);
+    builders.forEach((build) => build(data, add));
+  });
+  plain(DUDE_ANNEX, 'cover', '<h2>ANEXOS</h2>');
+  dudeAnnexes(data, add);
+  report.innerHTML = `<nav class="dude-agenda" aria-label="Agenda">${[...DUDE_AGENDA, 'Anexos'].map((label, index) => (index === 5 ? '' : `<button type="button" data-dude-section="${index + 1}"><b>${index + 1}</b>${escapeHtml(label)}</button>`)).join('')}</nav>${slides.join('')}`;
 }
 
 document.querySelector('#followupDudeButton').addEventListener('click', async () => {
@@ -414,7 +402,7 @@ document.querySelector('#followupDudeButton').addEventListener('click', async ()
 });
 document.querySelector('#dudeReport').addEventListener('click', (event) => {
   const button = event.target.closest('[data-dude-section]');
-  if (button) document.querySelector(`#dudeSection${button.dataset.dudeSection}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (button) document.querySelector(`[data-dude-start="${button.dataset.dudeSection}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 document.querySelector('#dudePrint').addEventListener('click', () => {
   document.body.classList.add('printing-goti');
@@ -726,7 +714,7 @@ function renderGotiPatching(model) {
     `<b>${gotiFormat(risk.total)} controles sin plan</b> en ${gotiFormat(risk.apps)} APM: ${gotiFormat(risk.total - risk.partial)} sin cumplimiento y ${gotiFormat(risk.partial)} con cumplimiento parcial`,
     risk.total ? `<b>En APM relevantes:</b> ${gotiFormat(risk.icr)} de ICR y ${gotiFormat(risk.dataProtection)} de Data Protection` : '',
     risk.topApps.length ? `<b>APM con más controles sin plan:</b> ${gotiNamedCounts(risk.topApps)}` : ''
-  ]) + `<p class="goti-footnote">Datos de ${escapeHtml(dudePeriod('Controles RA sin plan'))}. Un APM puede ser ICR y Data Protection a la vez.</p>`;
+  ]) + `<p class="goti-footnote">Datos de ${escapeHtml(gotiLastLoad(['Controles RA sin plan']))}. Un APM puede ser ICR y Data Protection a la vez.</p>`;
 
   const left = gotiList([
     `<b>Software Server:</b> ${gotiFormat(patch.software)} vulnerabilidades (Java y otros software)`,
