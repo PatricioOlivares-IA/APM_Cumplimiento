@@ -37,7 +37,7 @@
     </aside>
 
     <main class="content">
-      <header class="topbar"><div class="crumb">APM_Cumplimiento / <strong id="breadcrumb">Mis aplicaciones</strong></div><div class="top-right"><button class="notification" aria-label="Notificaciones">♧</button><span class="top-date">07 septiembre 2026</span></div></header>
+      <header class="topbar"><div class="crumb">APM_Cumplimiento / <strong id="breadcrumb">Mis aplicaciones</strong></div><div class="top-right"><button class="notification" aria-label="Notificaciones">♧</button><span class="top-date"></span></div></header>
 
       <section class="view active" id="applications">
         <div class="view-heading"><div><h1 id="applicationsTitle">Mis aplicaciones</h1><p class="applications-description">Revisa tus aplicaciones y el estado de cada análisis de Cyber Seguridad y Cumplimiento: vulnerabilidades, parches, auditorías y usuarios PNE. Verde significa sin pendientes, amarillo para revisar y rojo requiere acción.</p></div></div>
@@ -76,12 +76,16 @@
       </section>
 
       <section class="view" id="followup">
-        <div class="view-heading"><div><h1>Seguimiento</h1><p>Avance del cumplimiento: cuántas aplicaciones tienen pendientes y cuántas están al día. Elige cómo quieres verlo.</p></div></div>
+        <div class="view-heading"><div><h1>Seguimiento</h1><p>Estado del cumplimiento por país o en el formato Governance DU/DE. Elige qué reporte quieres ver.</p></div></div>
         <div class="followup-actions"><button class="button-green" id="followupCountryButton" type="button">Seguimiento por país</button><button class="button-green" id="followupDudeButton" type="button">Seguimiento DU/DE</button></div>
-        <div class="panel results" id="followupPanel" hidden style="margin-top:20px"><div class="panel-heading"><div><h2 id="followupTitle"></h2><p id="followupSummary"></p></div></div><p class="load-status" id="followupMessage" role="status" hidden></p><div class="apm-data-table" id="followupTable" hidden></div></div>
+        <div class="results goti-section" id="followupPanel" hidden>
+          <div class="view-heading goti-heading"><div><h2>Seguimiento DU/DE</h2><p>Governance, Compliance &amp; Cyber Security · ICT Argentina, Chile, Colombia y CA.</p></div><div class="goti-controls"><button class="button-secondary" id="dudePrint" type="button">Imprimir / PDF</button></div></div>
+          <p class="load-status" id="followupMessage" role="status"></p>
+          <div id="dudeReport"></div>
+        </div>
         <div class="results goti-section" id="countryReportPanel" hidden>
-          <div class="view-heading goti-heading"><div><h2>Seguimiento por país</h2><p>Resumen ejecutivo por país de auditorías, hacking ético, patching e IMAC, armado con los datos cargados.</p></div>
-            <div class="goti-controls"><div class="field"><label for="gotiCountry">País</label><select id="gotiCountry"></select></div><button class="button-secondary" id="gotiPrint" type="button">Imprimir / PDF</button></div>
+          <div class="view-heading goti-heading"><div><h2>Seguimiento por país</h2><p>Resumen ejecutivo por país de auditorías, hacking ético y patching, armado con los datos cargados.</p></div>
+            <div class="goti-controls"><div class="field"><span class="goti-country-title" id="gotiCountryTitle">País</span><details class="goti-country" id="gotiCountry"><summary aria-labelledby="gotiCountryTitle gotiCountryLabel"><span id="gotiCountryLabel">Chile</span></summary><div class="goti-country-menu"><div id="gotiCountryList" role="group" aria-labelledby="gotiCountryTitle"></div><label class="goti-country-multi"><input type="checkbox" id="gotiMulti" checked><span>Incluir APM multipaís donde participan</span></label></div></details></div><button class="button-secondary" id="gotiPrint" type="button">Imprimir / PDF</button></div>
           </div>
           <p class="load-status" id="gotiMessage" role="status" hidden></p>
           <div id="gotiReport"></div>

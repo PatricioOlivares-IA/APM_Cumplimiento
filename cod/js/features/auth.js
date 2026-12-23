@@ -185,7 +185,7 @@ function purgeRestrictedViews() {
   const allowed = allowedViews(currentUser.role);
   document.querySelectorAll('section.view').forEach((view) => {
     if (allowed.includes(view.id)) return;
-    view.querySelectorAll('.apm-data-table, tbody, #dashboardKpis, [id^="dashChart"], #dashboardDetailBody, #gotiReport').forEach((element) => { element.innerHTML = ''; });
+    view.querySelectorAll('.apm-data-table, tbody, #dashboardKpis, [id^="dashChart"], #dashboardDetailBody, #gotiReport, #dudeReport').forEach((element) => { element.innerHTML = ''; });
     view.querySelectorAll('.panel.results').forEach((panel) => { panel.hidden = true; });
   });
 }

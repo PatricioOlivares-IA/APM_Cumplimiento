@@ -1,3 +1,4 @@
+document.querySelector('.top-date').textContent = new Date().toLocaleDateString('es-CL', { day: '2-digit', month: 'long', year: 'numeric' });
 async function initializeStoredData() {
   await restoreInternalTables();
   if (DATO_APM.length && DATO_APM_COLUMNS.length) {
