@@ -134,7 +134,7 @@ function dudeBiaRa(data, add) {
   dudeRiskControls(data, add);
 }
 
-// Archivo y período de una carga: "software_list_oct2026.xlsx" → "octubre 2026". Sin mes en el nombre, la fecha de carga.
+// Archivo y período de una carga: un nombre terminado en "oct2026.xlsx" → "octubre 2026". Sin mes en el nombre, la fecha de carga.
 function dudePeriod(historyType) {
   const record = latestLoadRecord(historyType);
   if (!record) return 'sin archivo';
@@ -163,13 +163,13 @@ function dudeAutomatic(data, add, country) {
     ${dudeBox(`Estado de los servidores por país · ${period}`, 'navy', `<div class="dude-state-grid">${dudeCountryOrder(data.automatic.map(country)).map((name) => `<div><h4>${escapeHtml(name)}</h4>${dudeBars(states(data.automatic.filter((row) => country(row) === name)), 'blue', max)}</div>`).join('')}</div>`)}
     ${dudeBox(`Servidores a gestionar · ${gotiFormat(pending.length)}`, 'red', dudeTable(['País', 'System Manager', 'APM Code', 'Application', 'Server', 'Estado', 'Último patching', 'Reinicio'], dudeCountryOrder(pending.map(country)).flatMap((name) => pending.filter((row) => country(row) === name)).map((row) => [country(row), data.app(row['APM Code'])?.['System Manager'] || row['System Manager'], row['APM Code'], row.Application, row.Server, row.State, row['Last Patching Date'], row['Reboot Date']]), { tone: 'critical' }))}
     ${dudeNote('"A gestionar" son todos los estados salvo Reboot After Patching e In Exception.')}`
-    : dudeBox('Estado de reinicio de los servidores', 'green', gotiMissing('Reboot After Patching, Not Patched, No Reboot y To be Included', data.loaded('DATOS_PATCHING_AUTOMATICO') ? 'no hay servidores de tus aplicaciones en el archivo.' : 'falta el Excel "automatic_server_list".'));
+    : dudeBox('Estado de reinicio de los servidores', 'green', gotiMissing('Reboot After Patching, Not Patched, No Reboot y To be Included', data.loaded('DATOS_PATCHING_AUTOMATICO') ? 'no hay servidores de tus aplicaciones en el archivo.' : 'ningún Excel oficial trae el estado de reinicio.'));
   add(2, 'Patching Program - QUALYS · Operating System Automático', 'Servidores pendientes de remediación', data.automatic.length ? period : data.loads.patch, `${reboot}
     ${dudeBox(`Servidores con vulnerabilidades automáticas · archivo de servidores cargado el ${data.loads.patch}`, 'navy', dudeBars(byCountry))}`);
 }
 // Compara el Excel de servidores actual con el de un mes anterior, con las mismas fórmulas.
 function dudeMonthComparison(data, current, previous) {
-  if (!data.loaded('DATOS_PATCHING_ANTERIOR')) return gotiMissing('comparación con el mes anterior', 'falta cargar "Patching · mes anterior".');
+  if (!data.loaded('DATOS_PATCHING_ANTERIOR')) return gotiMissing('comparación con el mes anterior', 'no hay un Excel oficial con los datos del mes anterior.');
   const manual = (rows) => dudeSum(rows, 'OS Linux Manual Tot.');
   const lines = [
     ['Operating System Manual · servidores', (rows) => rows.filter((row) => gotiNumber(row['OS Linux Manual Tot.']) > 0).length],
@@ -213,7 +213,7 @@ function dudePatching(data, add) {
     } else {
       const rows = software.flatMap(([column, label]) => group(servers.filter((row) => gotiNumber(row[column]) > 0)).map((list) => [...base(list), label, list.length, dudeSum(list, column)])).sort((a, b) => b[5] - a[5] || b[6] - a[6]);
       softwareBox = dudeBox('Software Server', 'green', dudeTable(['System Manager', 'APM Code', 'Application', 'Tag Type', 'Software', 'Servidores', 'Vuln.'], rows, { numeric: [5, 6], tone: 'greenish', total: ['Total (servidores distintos)', ...blank(4), softwareServers.length, dudeSoftwareSum(servers)] }))
-        + dudeNote('Para ver el nombre del software (Splunk, Oracle Java, Chrome…) carga el Excel "software_list".');
+        + dudeNote('Ningún Excel oficial trae el nombre del software (Splunk, Oracle Java, Chrome…).');
     }
     add(2, `Estado de vulnerabilidades ICT ${block}`, 'Patching Program - QUALYS · Pendientes de planes de remediación', data.loads.patch, `
       <div class="goti-tiles two">${gotiTile(`${gotiFormat(manual.length)} / ${gotiFormat(dudeSum(manual, 'OS Linux Manual Tot.'))}`, 'Operating System Manual', 'Servidores / vulnerabilidades')}${gotiTile(`${gotiFormat(softwareServers.length)} / ${gotiFormat(dudeSoftwareSum(servers))}`, 'Software Server', 'Servidores / vulnerabilidades', 'green')}</div>
@@ -226,7 +226,7 @@ function dudePatching(data, add) {
 function dudeRiskControls(data, add) {
   const title = 'Monitoreo RA – Controles sin plan de remediación';
   const subtitle = 'Detalle por APM de los controles sin planes de acción pendientes';
-  if (!data.loaded('DATOS_RA_CONTROLES')) { add(5, title, subtitle, 'sin archivo', gotiMissing('controles RA', 'falta el Excel "controles_ra" con los controles sin tratamiento por país.')); return; }
+  if (!data.loaded('DATOS_RA_CONTROLES')) { add(5, title, subtitle, 'sin archivo', gotiMissing('controles RA', 'ningún Excel oficial trae los controles sin tratamiento por país.')); return; }
   const rows = data.controls;
   const isPartial = (row) => normalizeHeader(row.Estado).startsWith('parcial');
   const relevance = (code) => { const app = data.app(code); return [['ICR Relevant', 'ICR'], ['Data protection relevant', 'GDPR']].filter(([field]) => ['true', 'yes', 'si', 'verdadero'].includes(normalizeHeader(app?.[field]))).map(([, label]) => label).join(' · '); };
@@ -263,7 +263,7 @@ function dudePatchingAnnex(data, add) {
     ${data.loaded('DATOS_PATCHING_MANUAL') ? dudeBox(`Operating System Manual por servidor, sin tratamiento · ${dudePeriod('Patching manual')}`, 'navy', dudeTable(['País', 'System Manager', 'APM Code', 'Application', 'Server', 'Tag Type', 'Vuln. parchables', 'Total vuln.'], manualRows.map((row) => [dudeCountry(data.app(row['Apm Code'])?.Country), data.app(row['Apm Code'])?.['System Manager'] || row['System Manager'], row['Apm Code'], row.Application, row.Server, row['Tag Type'], row['N. Patchable Vulns'], row['N. Tot. Vulns']]), { numeric: [6, 7], total: ['Total', ...blankCells(5), dudeSum(manualRows, 'N. Patchable Vulns'), dudeSum(manualRows, 'N. Tot. Vulns')] })) : ''}
     ${dudeBox('DevSecOps · vulnerabilidades en librerías por APM', 'green', data.loaded('DATOS_PATCHING_DECVSECOPS')
     ? dudeTable(['País', 'APM Code', 'Aplicación', 'System Manager', 'Críticas', 'Altas', 'Total', 'Repositorios'], groups.map((group) => [dudeCountry(data.app(group.code)?.Country), group.code, group.name, data.app(group.code)?.['System Manager'] || group.rows[0]['System Manager'], ...measure(group.rows)]), { numeric: [4, 5, 6, 7], tone: 'greenish', total: ['Total', ...blankCells(3), ...measure(data.libraries)], empty: 'Sin librerías vulnerables.' })
-    : gotiMissing('librerías', 'falta el Excel "devsecops_libraries".'))}
+    : gotiMissing('librerías', 'ningún Excel oficial trae las librerías.'))}
     ${dudeNote('En DevSecOps se cuenta cada fila del Excel: una misma vulnerabilidad se repite si aparece en varios repositorios o rutas.')}`);
 }
 
@@ -722,7 +722,7 @@ function renderGotiHacking(model) {
 
 function renderGotiPatching(model) {
   const { patch, risk, scope } = model;
-  const riskBody = !risk.loaded ? gotiMissing('controles RA', 'falta el Excel "controles_ra".') : gotiList([
+  const riskBody = !risk.loaded ? gotiMissing('controles RA', 'ningún Excel oficial trae los controles sin plan.') : gotiList([
     `<b>${gotiFormat(risk.total)} controles sin plan</b> en ${gotiFormat(risk.apps)} APM: ${gotiFormat(risk.total - risk.partial)} sin cumplimiento y ${gotiFormat(risk.partial)} con cumplimiento parcial`,
     risk.total ? `<b>En APM relevantes:</b> ${gotiFormat(risk.icr)} de ICR y ${gotiFormat(risk.dataProtection)} de Data Protection` : '',
     risk.topApps.length ? `<b>APM con más controles sin plan:</b> ${gotiNamedCounts(risk.topApps)}` : ''

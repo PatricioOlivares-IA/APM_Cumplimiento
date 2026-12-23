@@ -222,43 +222,6 @@ async function loadOtherExcel(file, type, targetTable) {
     showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : error.message || 'No se pudo procesar el archivo Excel');
   }
 }
-// Listados que se cargan tal como se exportan: se busca la hoja que trae las columnas obligatorias
-// y se guardan solo las columnas que usa la app. Si una columna se repite, gana el primer valor no vacío.
-let lastUploadError = '';
-async function loadListExcel(file, type) {
-  lastUploadError = '';
-  try {
-    const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
-    let found = null;
-    for (const name of workbook.SheetNames) {
-      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: null, raw: true });
-      const start = rows.findIndex((row) => row.some((cell) => cell !== null && cell !== ''));
-      if (start < 0) continue;
-      const headers = rows[start].map(normalizeHeader);
-      if (type.required.every((column) => headers.includes(normalizeHeader(column)))) { found = { rows: rows.slice(start + 1), headers }; break; }
-    }
-    if (!found) throw new Error(`Ninguna hoja trae las columnas ${type.required.join(', ')}.`);
-    const mapping = type.columns.map((column) => [column, found.headers.flatMap((header, index) => (header === normalizeHeader(column) ? [index] : []))]);
-    const loadedRows = found.rows
-      .filter((row) => row.some((cell) => cell !== null && cell !== ''))
-      .map((row) => Object.fromEntries(mapping.map(([column, indexes]) => [column, indexes.map((index) => normalizeCell(row[index])).find((value) => value !== null) ?? null])));
-    if (!loadedRows.length) throw new Error('El Excel no contiene registros para cargar.');
-    const table = internalTables.get(type.table);
-    const previousRows = toPlainData(table);
-    replaceTableContents(table, loadedRows, false);
-    try {
-      await persistInternalTable(type.table, table);
-    } catch (error) {
-      replaceTableContents(table, previousRows, false);
-      throw error;
-    }
-    addLoadHistory(type.historyType, file.name, loadedRows.length);
-    showToast(`${type.label} cargado correctamente (${loadedRows.length} registros)`);
-  } catch (error) {
-    lastUploadError = error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : error.message || 'No se pudo procesar el archivo Excel.';
-    showToast(lastUploadError);
-  }
-}
 async function loadApmExcel(file) {
   const status = document.querySelector('#apmLoadStatus');
   const panel = document.querySelector('#apmDataPanel');
@@ -427,12 +390,6 @@ const UPLOAD_TYPES = [
   { table: 'HE_CON_PLAN', label: 'Vuln H.E con plan', historyType: 'Datos patching', statusId: 'heConPlanLoadStatus', source: 'sn_grc_eh_vulnerability_CP.xlsx', filePattern: /^sn_grc_eh_vulnerability_cp/i, description: 'Vulnerabilidades críticas y altas con plan de acción.', columns: HE_CON_PLAN_FIELDS },
   { table: 'HE_PLANIFICADO', label: 'H.E planificado a ejecutar', historyType: 'H.E planificado a ejecutar', statusId: 'hePlanificadoLoadStatus', source: 'x_eneld_eh_new_eh_plan*.xlsx', filePattern: /^x_eneld_eh_new_eh_plan/i, description: 'Actividades de Hacking Ético planificadas a ejecutar.', columns: HE_PLANIFICADO_FIELDS },
   { table: 'DATOS_PATCHING_OP_SOFT', label: 'Patching Program OP Soft', historyType: 'Patching Program OP Soft', statusId: 'patchingOpSoftLoadStatus', source: 'export_server_overview_list*.xlsx', filePattern: /^export_server_overview_list/i, description: 'Servidores y vulnerabilidades abiertas del programa de patching OP Soft.', columns: DATOS_PATCHING_OP_SOFT_FIELDS },
-  { table: 'DATOS_PATCHING_ANTERIOR', label: 'Patching · mes anterior', historyType: 'Patching mes anterior', source: 'anterior_export_server_overview_list*.xlsx', filePattern: /^anterior_export_server_overview_list/i, description: 'El export_server_overview_list de un mes anterior, para comparar. Antepone "anterior_" al nombre del archivo; si no, reemplazaría al actual.', columns: DATOS_PATCHING_OP_SOFT_FIELDS, required: ['Server', 'APM Code', 'OS Linux Manual Tot.'] },
-  { table: 'DATOS_PATCHING_AUTOMATICO', label: 'Patching · servidores automáticos', historyType: 'Patching automatico', source: 'automatic_server_list*.xlsx', filePattern: /^automatic_server_list/i, description: 'Estado de parchado y reinicio de los servidores con patching automático.', columns: DATOS_PATCHING_AUTOMATICO_FIELDS, required: ['Server', 'APM Code', 'State', 'Reboot Date'] },
-  { table: 'DATOS_PATCHING_MANUAL', label: 'Patching · servidores manuales', historyType: 'Patching manual', source: 'patch_list*.xlsx', filePattern: /^patch_list/i, description: 'Vulnerabilidades de sistema operativo manual por servidor, con su tratamiento.', columns: DATOS_PATCHING_MANUAL_FIELDS, required: ['Server', 'Apm Code', 'N. Tot. Vulns'] },
-  { table: 'DATOS_PATCHING_SOFTWARE', label: 'Patching · software por servidor', historyType: 'Patching software', source: 'software_list*.xlsx', filePattern: /^software_list/i, description: 'Software vulnerable de cada servidor (Java, Splunk, Chrome…), con su tratamiento.', columns: DATOS_PATCHING_SOFTWARE_FIELDS, required: ['Server', 'APM Code', 'Software'] },
-  { table: 'DATOS_PATCHING_DECVSECOPS', label: 'DevSecOps · librerías', historyType: 'DevSecOps librerias', source: 'devsecops_libraries*.xlsx', filePattern: /^devsecops/i, description: 'Librerías con vulnerabilidades críticas y altas por aplicación.', columns: DATOS_PATCHING_DECVSECOPS_FIELDS, required: ['APM Code', 'Library', 'CVE', 'Severity'] },
-  { table: 'DATOS_RA_CONTROLES', label: 'Controles RA sin plan', historyType: 'Controles RA sin plan', source: 'controles_ra*.xlsx', filePattern: /^controles_ra/i, description: 'Controles de Risk Analysis sin plan de remediación.', columns: DATOS_RA_CONTROLES_FIELDS, required: ['Control Code', 'APM Code', 'RA State', 'Country'] },
   { table: 'DATOS_AUDITORIA_INTERNA', label: 'Auditoria Interna Enel', historyType: 'Auditoria Interna', description: 'Tareas y controles de la auditoría interna de Enel.' },
   { table: 'DATOS_AUDITORIA_IMP_ICART', label: 'Auditoria IMP ICART', historyType: 'Auditoria IMP ICART', statusId: 'impIcartLoadStatus', source: 'u_imp_monitoring_rev_control_test_instance_task*.xlsx', filePattern: /^u_imp_monitoring_rev_control_test_instance_task/i, description: 'Tareas de revisión de controles de la auditoría IMP ICART.', columns: DATOS_AUDITORIA_IMP_ICART_FIELDS },
   { table: 'DATOS_AUDITORIA_KPMG_ICART', label: 'Auditoria KPMG ICART', historyType: 'Auditoria KPMG ICART', statusId: 'kpmgIcartLoadStatus', source: 'u_rev_control_test_instance_task*.xlsx', filePattern: /^u_rev_control_test_instance_task/i, description: 'Tareas de revisión de controles de la auditoría KPMG ICART.', columns: DATOS_AUDITORIA_KPMG_ICART_FIELDS }
@@ -499,8 +456,7 @@ async function handleUploadFile(file) {
   const historyBefore = Historico_cargas.length;
   lastNominaAccountsCreated = 0;
   try {
-    lastUploadError = '';
-    await (type.load ? type.load(file) : type.required ? loadListExcel(file, type) : loadOtherExcel(file, type.historyType, internalTables.get(type.table)));
+    await (type.load ? type.load(file) : loadOtherExcel(file, type.historyType, internalTables.get(type.table)));
   } finally {
     dropzone.classList.remove('busy');
   }
@@ -510,7 +466,7 @@ async function handleUploadFile(file) {
     const accounts = lastNominaAccountsCreated ? ` Se crearon ${lastNominaAccountsCreated} cuenta(s) nuevas de System Manager / Digital Enabler (clave temporal: ${DEFAULT_USER_PASSWORD}).` : '';
     showUploadResult('success', `✔ ${type.label} actualizado: ${internalTables.get(type.table).length.toLocaleString('es-CL')} registro(s) cargados desde "${file.name}".${autoDetected}${accounts}${type.statusId ? ' Revisa el detalle más abajo.' : ''}`);
   } else {
-    const detail = sourceStatus?.classList.contains('error') ? sourceStatus.textContent : lastUploadError || 'Revisa que sea el Excel correcto para este tipo de información.';
+    const detail = sourceStatus?.classList.contains('error') ? sourceStatus.textContent : 'Revisa que sea el Excel correcto para este tipo de información.';
     showUploadResult('error', `✖ No se pudo cargar "${file.name}". ${detail}`);
   }
   renderUploadOverview();
