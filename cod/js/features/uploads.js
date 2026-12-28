@@ -288,6 +288,44 @@ async function loadApmExcel(file) {
     showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : 'No se pudo cargar el archivo Excel');
   }
 }
+// Auditoría interna: el Excel trae dos hojas de datos (planes y detalle por APM); las demás son resúmenes y apuntes.
+// Se guardan juntas y la columna Tipo indica si la fila es un Plan o una Tarea.
+const INTERNAL_AUDIT_COUNTRIES = { ar: 'Argentina', cl: 'Chile', co: 'Colombia' };
+const INTERNAL_AUDIT_COLUMNS = { pais: 'País', 'codigo auditoria': 'Código Auditoría', 'n° plan': 'Plan', plan: 'Plan', 'code apm': 'Code APM', 'nombre apm': 'Nombre APM', 'ict/bsn': 'Asignación', estado: 'Estado', 'due date': 'Due Date' };
+async function loadInternalAuditExcel(file) {
+  try {
+    const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const loadedRows = workbook.SheetNames.flatMap((name) => {
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: null, raw: true });
+      const headers = (rows[0] || []).map((header) => String(header ?? '').replace(/\s+/g, ' ').trim());
+      const keys = headers.map(normalizeHeader);
+      if (!['pais', 'ict/bsn', 'due date', 'estado'].every((key) => keys.includes(key))) return [];
+      const type = keys.includes('code apm') ? 'Tarea' : 'Plan';
+      return rows.slice(1).filter((row) => row[keys.indexOf('pais')]).map((row) => headers.reduce((record, header, index) => {
+        if (!header) return record;
+        const field = INTERNAL_AUDIT_COLUMNS[keys[index]] || header;
+        const value = row[index];
+        // Las fechas se guardan como día, sin hora: medio día de margen evita que la zona horaria cambie el día.
+        if (value instanceof Date) record[field] = new Date(value.getTime() + 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        else record[field] = field === 'País' ? INTERNAL_AUDIT_COUNTRIES[normalizeHeader(value)] || String(value).trim() : normalizeCell(value);
+        return record;
+      }, { Tipo: type }));
+    });
+    if (!loadedRows.some((row) => row.Tipo === 'Plan') || !loadedRows.some((row) => row.Tipo === 'Tarea')) throw new Error('El Excel debe traer la hoja de planes y la de detalle por APM.');
+    const previousRows = toPlainData(DATOS_AUDITORIA_INTERNA);
+    replaceTableContents(DATOS_AUDITORIA_INTERNA, loadedRows, false);
+    try {
+      await persistInternalTable('DATOS_AUDITORIA_INTERNA', DATOS_AUDITORIA_INTERNA);
+    } catch (error) {
+      replaceTableContents(DATOS_AUDITORIA_INTERNA, previousRows, false);
+      throw error;
+    }
+    addLoadHistory('Auditoria Interna', file.name, loadedRows.length);
+    showToast(`Auditoria Interna cargado correctamente (${loadedRows.length} registros)`);
+  } catch (error) {
+    showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : error.message || 'No se pudo procesar el archivo Excel');
+  }
+}
 async function loadPneUsuarioExcel(file) {
   const status = document.querySelector('#pneUsuarioLoadStatus');
   status.className = 'load-status';
@@ -390,7 +428,7 @@ const UPLOAD_TYPES = [
   { table: 'HE_CON_PLAN', label: 'Vuln H.E con plan', historyType: 'Datos patching', statusId: 'heConPlanLoadStatus', source: 'sn_grc_eh_vulnerability_CP.xlsx', filePattern: /^sn_grc_eh_vulnerability_cp/i, description: 'Vulnerabilidades críticas y altas con plan de acción.', columns: HE_CON_PLAN_FIELDS },
   { table: 'HE_PLANIFICADO', label: 'H.E planificado a ejecutar', historyType: 'H.E planificado a ejecutar', statusId: 'hePlanificadoLoadStatus', source: 'x_eneld_eh_new_eh_plan*.xlsx', filePattern: /^x_eneld_eh_new_eh_plan/i, description: 'Actividades de Hacking Ético planificadas a ejecutar.', columns: HE_PLANIFICADO_FIELDS },
   { table: 'DATOS_PATCHING_OP_SOFT', label: 'Patching Program OP Soft', historyType: 'Patching Program OP Soft', statusId: 'patchingOpSoftLoadStatus', source: 'export_server_overview_list*.xlsx', filePattern: /^export_server_overview_list/i, description: 'Servidores y vulnerabilidades abiertas del programa de patching OP Soft.', columns: DATOS_PATCHING_OP_SOFT_FIELDS },
-  { table: 'DATOS_AUDITORIA_INTERNA', label: 'Auditoria Interna Enel', historyType: 'Auditoria Interna', description: 'Tareas y controles de la auditoría interna de Enel.' },
+  { table: 'DATOS_AUDITORIA_INTERNA', label: 'Auditoria Interna Enel', historyType: 'Auditoria Interna', source: 'Seguimiento_Audit_INT*.xlsx', filePattern: /^seguimiento_audit_int/i, description: 'Planes y tareas de la auditoría interna de Enel. Se leen las hojas de planes y de detalle por APM.', load: (file) => loadInternalAuditExcel(file) },
   { table: 'DATOS_AUDITORIA_IMP_ICART', label: 'Auditoria IMP ICART', historyType: 'Auditoria IMP ICART', statusId: 'impIcartLoadStatus', source: 'u_imp_monitoring_rev_control_test_instance_task*.xlsx', filePattern: /^u_imp_monitoring_rev_control_test_instance_task/i, description: 'Tareas de revisión de controles de la auditoría IMP ICART.', columns: DATOS_AUDITORIA_IMP_ICART_FIELDS },
   { table: 'DATOS_AUDITORIA_KPMG_ICART', label: 'Auditoria KPMG ICART', historyType: 'Auditoria KPMG ICART', statusId: 'kpmgIcartLoadStatus', source: 'u_rev_control_test_instance_task*.xlsx', filePattern: /^u_rev_control_test_instance_task/i, description: 'Tareas de revisión de controles de la auditoría KPMG ICART.', columns: DATOS_AUDITORIA_KPMG_ICART_FIELDS }
 ];

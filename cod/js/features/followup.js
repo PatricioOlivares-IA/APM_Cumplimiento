@@ -156,17 +156,32 @@ function dudeAudits(data, add) {
 // Diapositivas 4 a 6 · Auditoría 26054, una por país
 function dudeInternalAudit(data, add) {
   const loaded = (internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length > 0;
-  const missing = 'Sin datos: falta el Excel "Auditoria Interna Enel".';
+  const missing = '<p class="dude-empty">Sin datos: falta el Excel "Auditoria Interna Enel".</p>';
+  const names = ['ICT', 'ICT/BSN', 'BSN'];
+  const plural = (count, one, many) => `${gotiFormat(count)} ${count === 1 ? one : many}`;
   DUDE_MAIN_COUNTRIES.forEach((country) => {
-    const rows = data.internal.filter((row) => { const field = findApplicationField(row, 'country') || findApplicationField(row, 'pais'); return field && dudeCountry(row[field]) === country; });
-    const message = loaded ? `${rows.length} registro(s) cargados. El detalle se habilita al conocer las columnas del archivo.` : missing;
-    add(1, 'Auditoría 26054 - Emergencias Sistemas GRIDs', `${country} - Seguimientos planes de acción`, loaded ? gotiLastLoad(['Auditoria Interna']) : 'sin archivo', `
+    const audit = internalAuditSummary(data.internal.filter((row) => dudeCountry(row['País']) === country));
+    const { plans, tasks, overdue, assigned, byDate } = audit;
+    const plan = (name) => (loaded ? gotiFormat(assigned(plans, name).length) : 's/d');
+    const shares = names.map((name) => assigned(tasks, name).length);
+    const business = assigned(audit.pending, 'BSN');
+    const late = overdue.filter(audit.isApproval).length;
+    const distribution = tasks.length
+      ? `<div class="dude-split">${dudeDonut(shares, 'tareas')}<div class="dude-audit-legend">${names.map((name, index) => `<p><i style="background:${dudeColor(index)}"></i>${name}<b>${shares[index]} | ${dudePercent(shares[index], tasks.length)}</b></p>`).join('')}</div></div>`
+      : '<p class="dude-empty">Sin registros.</p>';
+    const messages = gotiList([
+      `${plural(audit.done, 'tarea completada', 'tareas completadas')} de ${gotiFormat(tasks.length)} y ${gotiFormat(audit.approval)} en aprobación del auditor`,
+      overdue.length ? `<b>${plural(overdue.length, 'tarea', 'tareas')} con fecha vencida sin completar:</b> ${gotiFormat(late)} en aprobación del auditor y ${gotiFormat(overdue.length - late)} en curso` : '',
+      audit.upcoming.length ? `Próximo vencimiento: ${plural(audit.upcoming[0][1], 'tarea', 'tareas')} el ${escapeHtml(audit.upcoming[0][0])}` : '',
+      business.length ? `${plural(business.length, 'tarea pendiente', 'tareas pendientes')} a cargo solo del BSN (${escapeHtml(byDate(business).map(([date, count]) => `${count} el ${date}`).join(', '))})` : ''
+    ]);
+    add(1, `Auditoría ${INTERNAL_AUDIT_CODE} - Emergencias Sistemas GRIDs`, `${country} - Seguimientos planes de acción`, loaded ? gotiLastLoad(['Auditoria Interna']) : 'sin archivo', `
       <div class="dude-wide-left"><div>
-        <div class="goti-tiles">${gotiTile('s/d', 'Planes totales', '')}${gotiTile('s/d', 'Planes asignados a ICT', '')}${gotiTile('s/d', 'Planes asignados a ICT/BSN', '')}</div>
-        ${dudeBox('Fecha de finalización de tareas por planes', 'navy', `<p class="dude-sub">Cantidad de tareas con cierre previsto por periodo</p><p class="dude-empty">${escapeHtml(message)}</p>`)}
+        <div class="goti-tiles">${gotiTile(loaded ? gotiFormat(plans.length) : 's/d', 'Planes totales', '')}${gotiTile(plan('ICT'), 'Planes asignados a ICT', '')}${gotiTile(plan('ICT/BSN'), 'Planes asignados a ICT/BSN', '')}</div>
+        ${dudeBox('Fecha de finalización de tareas por planes', 'navy', `<p class="dude-sub">Cantidad de tareas con cierre previsto por periodo</p>${loaded ? dudeColumns(byDate(tasks).map(([date, count]) => [date, [count]]), [['Tareas', '']]) : missing}`)}
       </div><div>
-        ${dudeBox('Distribución tareas por asignación', 'navy', `<p class="dude-sub">Participación por ICT, ICT/BSN y BSN</p><p class="dude-empty">${escapeHtml(message)}</p>`)}
-        ${dudeBox('MENSAJE CLAVE', 'orange', `<p class="dude-empty">${escapeHtml(message)}</p>`)}
+        ${dudeBox('Distribución tareas por asignación', 'navy', `<p class="dude-sub">Participación sobre ${loaded ? `las ${gotiFormat(tasks.length)} tareas` : 'el total de tareas'}</p>${loaded ? distribution : missing}`)}
+        ${dudeBox('MENSAJE CLAVE', 'orange', loaded ? (tasks.length ? messages : '<p class="dude-empty">Sin registros.</p>') : missing)}
       </div></div>`, country);
   });
 }
@@ -201,10 +216,10 @@ function dudePatching(data, add) {
   add(2, 'Patching Program - QUALYS', 'Estado de vulnerabilidades ICT Argentina, Chile, Colombia y Centroamérica, y Regional - Pendientes de remediación', data.loads.patch, `
     <div class="dude-wide-left">
       ${dudeBox('Operating System Automática · servidores con vulnerabilidades', 'navy', `${dudeBars(names.map((name) => [name, automatic.filter((row) => country(row) === name).length]))}<p class="dude-empty">Sin datos de To be Included, Reboot After Patching, Not Patched, No Reboot e In Exception: ningún Excel oficial trae el estado de reinicio.</p>`)}
-      ${dudeBox('Totales a Gestionar', 'orange', `<div class="dude-flags">${DUDE_BLOCKS.map((block) => `<div>${dudeFlag(block)}<span>${escapeHtml(block)}</span><strong>${gotiFormat(dudeServersOf(data, block).filter((row) => automatic.includes(row)).length)} Server</strong></div>`).join('')}</div>`)}
+      ${dudeBox('Totales a Gestionar', 'orange', `<div class="dude-flags">${DUDE_BLOCKS.map((block) => `<div>${dudeFlag(block)}<span>${escapeHtml(block)}</span><strong>${gotiFormat(dudeServersOf(data, block).filter((row) => automatic.includes(row)).length)} Server<small>${gotiFormat(dudeSum(dudeServersOf(data, block), 'OS Linux Automatic Tot.'))} Vuln</small></strong></div>`).join('')}</div>`)}
     </div>
     ${dudeGroupNote([['Servidores con vulnerabilidades automáticas:', automatic.map(countryOf)]])}
-    ${dudeNote('Sin el estado de reinicio, "Totales a Gestionar" cuenta todos los servidores con vulnerabilidades automáticas abiertas.')}`);
+    ${dudeNote('Sin el estado de reinicio, "Totales a Gestionar" cuenta todos los servidores con vulnerabilidades automáticas abiertas. Vuln es la suma de OS Linux Automatic Tot.')}`);
   // Una fila por APM y Tag Type, como en la presentación.
   const group = (rows) => {
     const groups = new Map();
@@ -355,11 +370,11 @@ function dudeMonitoring(data, add) {
 
 // Diapositivas 31 a 37 · Anexos
 function dudeAnnexes(data, add) {
-  const sums = (servers) => [servers.length, dudeSum(servers, 'OS Linux Automatic Tot.'), dudeSum(servers, 'OS Linux Manual Tot.'), dudeSoftwareSum(servers)].map(gotiFormat);
+  const sums = (servers) => [servers.length, dudeSum(servers, 'OS Linux Automatic Tot.'), dudeSum(servers, 'OS Linux Manual Tot.'), dudeSoftwareSum(servers), dudeSum(servers, 'OS Windows')].map(gotiFormat);
   add(DUDE_ANNEX, 'Patching Program - QUALYS', 'Resumen del archivo de detalle', data.loads.patch, `
-    ${dudeTable(['País', 'Server', 'Operating System Automática', 'Operating System Manual', 'Software Server'], DUDE_BLOCKS.map((block) => [block, ...sums(dudeServersOf(data, block))]), { numeric: [1, 2, 3, 4], total: ['Total', ...sums(data.servers)] })}
+    ${dudeTable(['País', 'Server', 'Operating System Automática', 'Operating System Manual', 'Software Server', 'Windows'], DUDE_BLOCKS.map((block) => [block, ...sums(dudeServersOf(data, block))]), { numeric: [1, 2, 3, 4, 5], total: ['Total', ...sums(data.servers)] })}
     ${dudeGroupNote([['Servidores:', data.servers.map((row) => data.app(row['APM Code'])?.Country)]])}
-    ${dudeNote('La presentación adjunta aquí los listados de detalle. Las tres últimas columnas son vulnerabilidades.')}`);
+    ${dudeNote('La presentación adjunta aquí los listados de detalle. Las cuatro últimas columnas son vulnerabilidades.')}`);
   const annex = (title, label, field) => {
     const rows = dudeMissingDate(data, field);
     const order = dudeCountryOrder(rows.map((row) => dudeCountry(row.Country)));
@@ -460,10 +475,13 @@ function gotiTable(name) {
   if (codeColumn) return rows.filter((row) => codes.has(normalizeApmCode(row[codeColumn])));
   // Auditorías: el código viene dentro de un texto. AP08251 no debe coincidir con AP08251.16.
   const patterns = [...codes].map((code) => new RegExp(`(^|[^a-z0-9])${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9]|\\.\\d)`));
-  return rows.filter((row) => {
-    const text = normalizeApmCode(name === 'DATOS_AUDITORIA_INTERNA' ? Object.values(row).join(' ') : row.Application);
-    return patterns.some((pattern) => pattern.test(text));
-  });
+  const isOwn = (value) => { const text = normalizeApmCode(value); return patterns.some((pattern) => pattern.test(text)); };
+  if (name !== 'DATOS_AUDITORIA_INTERNA') return rows.filter((row) => isOwn(row.Application));
+  // Los planes no traen código APM: se muestran los de las tareas propias.
+  const planKey = (row) => [row['País'], row['Código Auditoría'], row.Plan].join('|');
+  const ownTasks = rows.filter((row) => row.Tipo === 'Tarea' && isOwn(row['Code APM']));
+  const ownPlans = new Set(ownTasks.map(planKey));
+  return [...rows.filter((row) => row.Tipo === 'Plan' && ownPlans.has(planKey(row))), ...ownTasks];
 }
 // Los Excel de hacking ético traen algunos países en inglés y la CMDB en español.
 const GOTI_COUNTRY_ALIASES = { brazil: 'brasil', spain: 'espana' };
@@ -531,6 +549,28 @@ function gotiLastLoad(historyTypes) {
   return formatReportValue(new Date(Math.max(...dates.map((date) => date.getTime()))));
 }
 
+// Auditoría interna 26054: la usan Seguimiento por país y las diapositivas 4 a 6 de DU/DE. "En aprobación del auditor" cuenta como pendiente.
+const INTERNAL_AUDIT_CODE = '26054';
+function internalAuditSummary(rows) {
+  const own = rows.filter((row) => String(row['Código Auditoría']).trim() === INTERNAL_AUDIT_CODE);
+  const plans = own.filter((row) => row.Tipo === 'Plan');
+  const tasks = own.filter((row) => row.Tipo === 'Tarea');
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const isDone = (row) => normalizeHeader(row.Estado).startsWith('complet');
+  const isApproval = (row) => normalizeHeader(row.Estado).includes('aprobacion');
+  const assigned = (list, name) => list.filter((row) => normalizeHeader(row['Asignación']) === normalizeHeader(name));
+  const pending = tasks.filter((row) => !isDone(row));
+  const overdue = pending.filter((row) => row['Due Date'] && String(row['Due Date']) < today);
+  const byDate = (list) => gotiCountBy(list, (row) => row['Due Date']).sort((a, b) => a[0].localeCompare(b[0])).map(([date, count]) => [formatReportValue(date), count]);
+  return {
+    plans, tasks, pending, overdue, assigned, byDate, isApproval,
+    done: tasks.length - pending.length,
+    approval: tasks.filter(isApproval).length,
+    upcoming: byDate(pending.filter((row) => String(row['Due Date'] ?? '') >= today))
+  };
+}
+
 function buildGotiModel(selection) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -540,9 +580,7 @@ function buildGotiModel(selection) {
   const kpmg = gotiTable('DATOS_AUDITORIA_KPMG_ICART').filter((row) => gotiMatchesCountry(row.Country, selection));
   const kpmgDelayed = kpmg.filter((row) => !gotiIsClosed(row) && gotiNumber(row['Delay Days']) > 0);
   const pwc = gotiTable('DATOS_AUDITORIA_IMP_ICART').filter((row) => gotiMatchesCountry(row.Country, selection));
-  const internal = gotiTable('DATOS_AUDITORIA_INTERNA');
-  const internalCountryField = internal.length ? findApplicationField(internal[0], 'country') || findApplicationField(internal[0], 'pais') : null;
-  const internalRows = internalCountryField ? internal.filter((row) => gotiMatchesCountry(row[internalCountryField], selection)) : internal;
+  const internal = internalAuditSummary(gotiTable('DATOS_AUDITORIA_INTERNA').filter((row) => gotiMatchesCountry(row['País'], selection)));
 
   // Hacking ético
   const withoutPlan = gotiTable('HE_SIN_PLAN').filter((row) => gotiMatchesCountry(row.APM_Countries, selection));
@@ -593,7 +631,7 @@ function buildGotiModel(selection) {
       patch: gotiLastLoad(['Patching Program OP Soft', 'Datos de APM'])
     },
     audits: {
-      internalLoaded: (internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length > 0, internalRows,
+      internalLoaded: (internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length > 0, internal,
       kpmg, kpmgFiscalYear: gotiMainFiscalYear(kpmg),
       kpmgClosed: kpmg.filter((row) => normalizeHeader(row.Estado) === 'closed').length,
       kpmgStates: gotiCountBy(kpmg, (row) => row.Estado),
@@ -634,6 +672,8 @@ function buildGotiModel(selection) {
       servers: uniqueServers(serverRows),
       software: sum(serverRows, 'Java Managed', 'Java Not Managed', 'SW Other'),
       linuxManual: sum(serverRows, 'OS Linux Manual Tot.'),
+      linuxAuto: sum(serverRows, 'OS Linux Automatic Tot.'),
+      windows: sum(serverRows, 'OS Windows'),
       linuxAutoServers: uniqueServers(serverRows.filter((row) => gotiNumber(row['OS Linux Automatic Tot.']) > 0)),
       topApps: vulnsByCode
     }
@@ -683,15 +723,45 @@ function gotiNotesBlock(slide, country, title = 'Notas del período', placeholde
     <section class="goti-box goti-notes-box" data-notes-key="${escapeHtml(country)}"><h3>${escapeHtml(title)}</h3><textarea class="goti-notes" data-goti-notes="${slide}" rows="3" aria-label="${escapeHtml(title)}, diapositiva ${slide}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(text)}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${slide}"${pending ? '' : ' disabled'}>Guardar</button><button class="button-secondary" type="button" data-goti-clear="${slide}"${text ? '' : ' disabled'}>Limpiar</button></div></section>`;
 }
 
+// Formato de la presentación GOTI: tareas por fecha de vencimiento y, dentro de cada fecha, por tema del plan.
+function gotiInternalAudit(audit) {
+  if (!audit.tasks.length) return '<p class="goti-footnote">Sin tareas de auditoría interna para esta selección.</p>';
+  const planKey = (row) => `${row['País']}|${row.Plan}`;
+  const planByKey = new Map(audit.plans.map((row) => [planKey(row), row]));
+  // El tema es la primera línea del hallazgo, sin "Finding N –".
+  const topic = (key) => String(planByKey.get(key)?.FINDING ?? '').split('\n')[0].replace(/^finding\s*\d+\s*[–-]\s*/i, '').trim() || 'Sin hallazgo en la hoja de planes';
+  const severalCountries = new Set(audit.tasks.map((row) => row['País'])).size > 1;
+  const states = (rows) => {
+    const pending = rows.filter((row) => audit.pending.includes(row));
+    const approval = pending.filter(audit.isApproval).length;
+    const running = pending.length - approval;
+    const parts = [[rows.length - pending.length, 'completada', 'completadas'], [approval, 'en aprobación del auditor', 'en aprobación del auditor'], [running, 'en curso', 'en curso']].filter(([count]) => count);
+    return parts.map(([count, one, many]) => `${gotiFormat(count)} ${count === 1 ? one : many}`).join(', ');
+  };
+  const dates = [...new Set(audit.tasks.map((row) => String(row['Due Date'] ?? '')))].sort();
+  const months = dates.map((date) => {
+    const rows = audit.tasks.filter((row) => String(row['Due Date'] ?? '') === date);
+    const late = audit.overdue.some((row) => String(row['Due Date']) === date);
+    const items = [...new Set(rows.map(planKey))].map((key) => {
+      const own = rows.filter((row) => planKey(row) === key);
+      const [country, plan] = key.split('|');
+      const assigned = [...new Set(own.map((row) => row['Asignación']))].join(' y ');
+      return `<b>${own.length}</b> ${escapeHtml(topic(key))} <small>${escapeHtml(`${severalCountries ? `${country} · ` : ''}Plan ${plan} · ${assigned} · ${states(own)}`)}</small>`;
+    });
+    return `<div class="goti-due${late ? ' late' : ''}"><p><b>${escapeHtml(date ? formatReportValue(date) : 'Sin fecha')}</b><span>${gotiFormat(rows.length)} ${rows.length === 1 ? 'tarea' : 'tareas'}</span>${late ? '<em>Vencida</em>' : ''}</p>${gotiList(items)}</div>`;
+  }).join('');
+  return `${months}<p class="goti-footnote">Auditoría ${INTERNAL_AUDIT_CODE}. Por completar = todas las tareas que no están completadas, incluidas las que esperan la aprobación del auditor.</p>`;
+}
+
 function renderGotiAudits(model) {
   const { audits, scope } = model;
   const internalBlock = audits.internalLoaded
-    ? gotiList([`<b>${gotiFormat(audits.internalRows.length)}</b> registro(s) de auditoría interna para ${escapeHtml(scope)}.`, 'El detalle por plan y vencimiento se habilita al conocer las columnas del archivo.'])
+    ? gotiInternalAudit(audits.internal)
     : gotiMissing('auditoría interna', 'carga "Auditoria Interna Enel" en Cargas de datos.');
   const fy = (year) => (year ? ` FY${escapeHtml(year)}` : '');
   return gotiSlide(1, 'Seguimiento de tareas y auditorías externas', `${scope} · Auditoría interna y auditorías externas KPMG / PWC`, model.loads.audits, `
     <div class="goti-tiles">
-      ${gotiTile(audits.internalLoaded ? gotiFormat(audits.internalRows.length) : 's/d', 'Auditoría interna', audits.internalLoaded ? 'Registros de la selección' : 'Falta cargar el archivo')}
+      ${gotiTile(audits.internalLoaded ? gotiFormat(audits.internal.pending.length) : 's/d', `Auditoría interna ${INTERNAL_AUDIT_CODE} · Tareas por completar`, audits.internalLoaded ? audits.internal.byDate(audits.internal.pending).map(([date, count]) => `${count} al ${date}`).join(' · ') : 'Falta cargar el archivo')}
       ${gotiTile(`${audits.kpmgClosed} / ${audits.kpmgDelayed}`, 'KPMG (externa)', 'Tareas cerradas / con retraso', 'green')}
       ${gotiTile(`${audits.pwcClosed} / s/d`, 'PWC (independiente)', 'Tareas cerradas / con retraso', 'green')}
     </div>
@@ -747,7 +817,8 @@ function renderGotiPatching(model) {
   const left = gotiList([
     `<b>Software Server:</b> ${gotiFormat(patch.software)} vulnerabilidades (Java y otros software)`,
     `<b>Linux Manual Patching:</b> ${gotiFormat(patch.linuxManual)} vulnerabilidades`,
-    `<b>Linux Automatic Patching:</b> ${gotiFormat(patch.linuxAutoServers)} servidores que requieren alguna gestión`,
+    `<b>Linux Automatic Patching:</b> ${gotiFormat(patch.linuxAuto)} vulnerabilidades en ${gotiFormat(patch.linuxAutoServers)} servidores que requieren alguna gestión`,
+    `<b>Windows:</b> ${gotiFormat(patch.windows)} vulnerabilidades`,
     patch.topApps.length ? `<b>Concentración en las siguientes aplicaciones:</b> ${gotiNamedCounts(patch.topApps.map(([name, total]) => [name, gotiFormat(total)]))}` : ''
   ]);
   return gotiSlide(3, 'Resumen Ejecutivo | Vulnerabilidades e Incidencias Cyber', `Patching Program, incidencias Cyber CERT y controles RA — ${scope}`, model.loads.patch, `
@@ -758,7 +829,7 @@ function renderGotiPatching(model) {
       ${risk.loaded ? gotiTile(gotiFormat(risk.total), 'Controles RA sin plan', `${gotiFormat(risk.icr)} ICR · ${gotiFormat(risk.dataProtection)} Data Protection`, 'purple') : gotiTile('s/d', 'Controles RA sin plan', 'Sin fuente cargada', 'purple')}
     </div>
     <div class="goti-columns three">
-      <section class="goti-box"><h3 class="navy">Vulnerabilidades Patching Program</h3>${left}<p class="goti-footnote">Se cuentan todos los ambientes. Software Server suma Java Managed, Java Not Managed y SW Other (criterio por confirmar).</p></section>
+      <section class="goti-box"><h3 class="navy">Vulnerabilidades Patching Program</h3>${left}<p class="goti-footnote">Se cuentan todos los ambientes. Software Server suma Java Managed, Java Not Managed y SW Other; no incluye SW Dismiss.</p></section>
       <section class="goti-box"><h3 class="green">Incidencias Cyber CERT</h3>${gotiMissing('incidencias CERT', 'falta el Excel de notificaciones EvNOT.')}</section>
       <section class="goti-box"><h3 class="purple">Controles RA sin plan</h3>${riskBody}</section>
     </div>${gotiNotesBlock(3, gotiNotesKey())}`);
