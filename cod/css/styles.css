@@ -323,12 +323,6 @@ body.auth-locked .login-screen { align-items: center; background: var(--navy); d
 .goti-notes-actions .button-secondary { cursor: pointer; font-size: 11px; padding: 6px 13px; }
 .goti-notes-actions .button-secondary:disabled { cursor: default; opacity: .5; }
 @media screen and (max-width: 1000px) { .goti-tiles, .goti-tiles.four, .goti-columns.two, .goti-columns.three { grid-template-columns: minmax(0, 1fr); } }
-@media print {
-  body.printing-goti .sidebar, body.printing-goti .topbar, body.printing-goti .goti-controls, body.printing-goti #gotiMessage, body.printing-goti .toast, body.printing-goti #followup > .view-heading, body.printing-goti .followup-actions, body.printing-goti #followupMessage, body.printing-goti .dude-agenda, body.printing-goti .goti-notes-actions { display: none !important; }
-  @page { size: landscape; margin: 10mm; }
-  body.printing-goti .goti-slide { break-after: page; box-shadow: none; }
-  body.printing-goti .goti-tile, body.printing-goti .goti-box h3 { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
 .goti-section { margin-top: 24px; }
 .goti-section .goti-heading h2 { font: 700 22px 'Space Grotesk', sans-serif; margin: 0; }
 
@@ -429,26 +423,12 @@ body.auth-locked .login-screen { align-items: center; background: var(--navy); d
 @media screen and (max-width: 1250px) { #dudeReport .dude-top { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 1000px) { .dude-wide-left, .dude-split, .dude-patch, .dude-plain.agenda ol { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 1000px) { .goti-tiles.two, .dude-chart-row { grid-template-columns: minmax(0, 1fr); } }
-@media print {
-  body.printing-goti .dude-scroll { max-height: none; overflow: visible; }
-  body.printing-goti .dude-table thead, body.printing-goti .dude-table tfoot td { position: static; }
-  body.printing-goti .dude-table tr { break-inside: avoid; }
-  body.printing-goti #followupPanel * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-}
-/* Impresión de los reportes: una diapositiva por hoja horizontal; solo las tablas largas siguen en otra. */
-@media print {
-  html:has(body.printing-goti), body.printing-goti, body.printing-goti .app, body.printing-goti .content { background: #fff; min-height: 0; }
-  body.printing-goti .content { padding: 0; }
-  body.printing-goti #countryReportPanel, body.printing-goti #followupPanel { margin: 0; zoom: .74; }
-  body.printing-goti .goti-heading { display: none; }
-  body.printing-goti .goti-slide { border: 0; margin: 0; padding: 0; }
-  body.printing-goti .dude-plain.cover { padding: 60px 48px; }
-  body.printing-goti .goti-slide:last-child { break-after: auto; }
-  body.printing-goti .goti-box h3, body.printing-goti .goti-tiles { break-after: avoid; }
-  body.printing-goti .goti-box > ul, body.printing-goti .goti-tile { break-inside: avoid; }
-  body.printing-goti .goti-notes-box:has(textarea:placeholder-shown) { display: none; }
-  body.printing-goti .goti-notes textarea { field-sizing: content; resize: none; }
-  body.printing-goti .dude-table th, body.printing-goti .dude-table td { font-size: 11px; padding: 3px 7px; }
-  body.printing-goti .dude-table thead { display: table-header-group; }
-  body.printing-goti .dude-table tfoot { display: table-row-group; }
-}
+/* Descarga en PDF: estilos de la copia que se dibuja en cada hoja. */
+.exporting-pdf .goti-slide { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 4px; }
+.exporting-pdf .dude-plain.cover { padding: 60px 48px; }
+.exporting-pdf .goti-notes-actions { display: none; }
+.exporting-pdf .goti-notes-text { font-size: 13px; margin-bottom: 12px; margin-top: 12px; }
+.exporting-pdf .goti-notes-text p { margin: 0 0 3px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.exporting-pdf .dude-scroll, .exporting-pdf .dude-top .dude-scroll { max-height: none; overflow: visible; }
+.exporting-pdf .dude-table thead, .exporting-pdf .dude-table tfoot td { position: static; }
+.exporting-pdf .dude-table th, .exporting-pdf .dude-table td { font-size: 11px; padding: 4px 7px; }

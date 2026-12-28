@@ -79,13 +79,13 @@
         <div class="view-heading"><div><h1>Seguimiento</h1><p>Estado del cumplimiento por país o en el formato Governance DU/DE. Elige qué reporte quieres ver.</p></div></div>
         <div class="followup-actions"><button class="button-green" id="followupCountryButton" type="button">Seguimiento por país</button><button class="button-green" id="followupDudeButton" type="button">Seguimiento DU/DE</button></div>
         <div class="results goti-section" id="followupPanel" hidden>
-          <div class="view-heading goti-heading"><div><h2>Seguimiento DU/DE</h2><p>Governance, Compliance &amp; Cyber Security · ICT Argentina, Chile, Colombia y CA.</p></div><div class="goti-controls"><button class="button-secondary" id="dudePrint" type="button">Imprimir / PDF</button></div></div>
+          <div class="view-heading goti-heading"><div><h2>Seguimiento DU/DE</h2><p>Governance, Compliance &amp; Cyber Security · ICT Argentina, Chile, Colombia y CA.</p></div><div class="goti-controls"><button class="button-secondary" id="dudePdf" type="button">Descargar PDF</button></div></div>
           <p class="load-status" id="followupMessage" role="status"></p>
           <div id="dudeReport"></div>
         </div>
         <div class="results goti-section" id="countryReportPanel" hidden>
           <div class="view-heading goti-heading"><div><h2>Seguimiento por país</h2><p>Resumen ejecutivo por país de auditorías, hacking ético y patching, armado con los datos cargados.</p></div>
-            <div class="goti-controls"><div class="field"><span class="goti-country-title" id="gotiCountryTitle">País</span><details class="goti-country" id="gotiCountry"><summary aria-labelledby="gotiCountryTitle gotiCountryLabel"><span id="gotiCountryLabel">Chile</span></summary><div class="goti-country-menu"><div id="gotiCountryList" role="group" aria-labelledby="gotiCountryTitle"></div><label class="goti-country-multi"><input type="checkbox" id="gotiMulti" checked><span>Incluir APM multipaís donde participan</span></label></div></details></div><button class="button-secondary" id="gotiPrint" type="button">Imprimir / PDF</button></div>
+            <div class="goti-controls"><div class="field"><span class="goti-country-title" id="gotiCountryTitle">País</span><details class="goti-country" id="gotiCountry"><summary aria-labelledby="gotiCountryTitle gotiCountryLabel"><span id="gotiCountryLabel">Chile</span></summary><div class="goti-country-menu"><div id="gotiCountryList" role="group" aria-labelledby="gotiCountryTitle"></div><label class="goti-country-multi"><input type="checkbox" id="gotiMulti" checked><span>Incluir APM multipaís donde participan</span></label></div></details></div><button class="button-secondary" id="gotiPdf" type="button">Descargar PDF</button></div>
           </div>
           <p class="load-status" id="gotiMessage" role="status" hidden></p>
           <div id="gotiReport"></div>

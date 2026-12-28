@@ -17,6 +17,7 @@ const DUDE_ICT_MANAGED = ['bsn initiative managed by ict', 'ict initiative (it4i
 const DUDE_COLORS = ['#0f5c8c', '#e07b39', '#2f9e6e', '#8a5fbf', '#d4a72c', '#c0504d', '#4bacc6', '#7f7f7f'];
 const DUDE_AGENDA = ['Auditorías', 'Patching Program (QUALYS)', 'Plan Hacking Ético y vulnerabilidades', 'Incidencias Cyber CERT', 'Monitoreo BIA/RA', 'SpringLAB adopción', 'Monitoreo APM'];
 const DUDE_ANNEX = 8;
+const DUDE_NOTES_KEY = 'Seguimiento DU/DE';
 const DUDE_NO_SOURCE = 'Sin datos: ningún Excel oficial trae esta información.';
 
 function dudeCountry(value) {
@@ -380,7 +381,9 @@ function renderDudeReport() {
   const slides = [];
   const plain = (section, name, body) => slides.push(`<article class="panel goti-slide dude-plain ${name}" data-dude-start="${section}"><span class="dude-page">${slides.length + 1}</span>${body}</article>`);
   const agenda = (section) => plain(section, 'agenda', `<h2>Agenda</h2><ol>${DUDE_AGENDA.map((label, index) => `<li${index + 1 === section ? ' class="current" aria-current="true"' : ''}><b>${index + 1}</b>${escapeHtml(label)}</li>`).join('')}</ol>`);
-  const add = (section, title, subtitle, updated, body, flag) => slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
+  // Cada diapositiva con contenido tiene su cuadro de notas; donde la presentación ya trae una lista automática, el cuadro es adicional.
+  const notes = (body) => gotiNotesBlock(slides.length + 1, DUDE_NOTES_KEY, body.includes('class="dude-notes"') ? 'Notas importantes adicionales' : 'Notas importantes', 'Escribe las notas importantes de esta diapositiva.');
+  const add = (section, title, subtitle, updated, body, flag) => slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body + notes(body)).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
   const month = new Date().toLocaleDateString('es-CL', { month: 'long' });
   plain(0, 'cover', `<h2>Seguimiento Governance DU/DE</h2><p>Compliance &amp; Cyber Security</p><p>ICT AR, CL, CO &amp; CA</p><p>${month[0].toUpperCase()}${month.slice(1)} ${data.year}</p>`);
   // Mismo orden que la presentación: CERT va antes que hacking ético y SpringLAB solo figura en la agenda.
@@ -403,10 +406,6 @@ document.querySelector('#followupDudeButton').addEventListener('click', async ()
 document.querySelector('#dudeReport').addEventListener('click', (event) => {
   const button = event.target.closest('[data-dude-section]');
   if (button) document.querySelector(`[data-dude-start="${button.dataset.dudeSection}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-document.querySelector('#dudePrint').addEventListener('click', () => {
-  document.body.classList.add('printing-goti');
-  window.print();
 });
 
 // Seguimiento por país (sección Seguimiento): replica la estructura del resumen ejecutivo GOTI con los datos cargados.
@@ -646,14 +645,14 @@ function gotiSaveNote(country, slide, text) {
   notes[country] = { ...current, [slide]: text };
   localStorage.setItem(GOTI_NOTES_STORAGE_KEY, JSON.stringify(notes));
 }
-function gotiNotesBlock(slide, country) {
+function gotiNotesBlock(slide, country, title = 'Notas del período', placeholder = `Escribe las notas de ${country} para esta sección.`) {
   // Las escribe quien prepara el reporte del país completo; no se muestran a System DU-DE.
   if (isScopedUser()) return '';
   const draft = gotiNoteDrafts.get(`${country}|${slide}`);
   const pending = draft !== undefined;
   const text = pending ? draft : gotiSavedNote(country, slide);
   return `
-    <section class="goti-box goti-notes-box"><h3>Notas del período</h3><textarea class="goti-notes" data-goti-notes="${slide}" rows="3" aria-label="Notas del período, diapositiva ${slide}" placeholder="Escribe las notas de ${escapeHtml(country)} para esta sección.">${escapeHtml(text)}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${slide}"${pending ? '' : ' disabled'}>Guardar</button><button class="button-secondary" type="button" data-goti-clear="${slide}"${text ? '' : ' disabled'}>Limpiar</button></div></section>`;
+    <section class="goti-box goti-notes-box" data-notes-key="${escapeHtml(country)}"><h3>${escapeHtml(title)}</h3><textarea class="goti-notes" data-goti-notes="${slide}" rows="3" aria-label="${escapeHtml(title)}, diapositiva ${slide}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(text)}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${slide}"${pending ? '' : ' disabled'}>Guardar</button><button class="button-secondary" type="button" data-goti-clear="${slide}"${text ? '' : ' disabled'}>Limpiar</button></div></section>`;
 }
 
 function renderGotiAudits(model) {
@@ -812,37 +811,148 @@ document.querySelector('#gotiCountry').addEventListener('keydown', (event) => {
   event.currentTarget.open = false;
   event.currentTarget.querySelector('summary').focus();
 });
-document.querySelector('#gotiPrint').addEventListener('click', () => {
-  document.body.classList.add('printing-goti');
-  window.print();
-});
-window.addEventListener('afterprint', () => document.body.classList.remove('printing-goti'));
-document.querySelector('#gotiReport').addEventListener('input', (event) => {
+// Descarga de los reportes en PDF: cada diapositiva es una hoja A4 horizontal; si no cabe, sigue en otra sin cortar filas y repite los encabezados.
+const PDF_LIBRARIES = [
+  ['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H'],
+  ['https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js', 'sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/']
+];
+const PDF_PAGE = { width: 277, height: 190, margin: 10 }; // Área útil en mm.
+const PDF_SLIDE_WIDTH = 1400;
+const PDF_SCALE = 1.6;
+let pdfLibraries = null;
+function loadPdfLibraries() {
+  pdfLibraries ||= Promise.all(PDF_LIBRARIES.map(([src, integrity]) => new Promise((resolve, reject) => {
+    const script = Object.assign(document.createElement('script'), { src, integrity, crossOrigin: 'anonymous', onload: resolve, onerror: () => reject(new Error(`No se pudo cargar ${src}`)) });
+    document.head.append(script);
+  }))).catch((error) => { pdfLibraries = null; throw error; });
+  return pdfLibraries;
+}
+// Ajusta la copia de la diapositiva antes de dibujarla: notas como texto y estilos dentro de los gráficos SVG.
+function preparePdfSlide(clone, slide, view) {
+  clone.ownerDocument.body.classList.add('exporting-pdf');
+  Object.assign(clone.style, { left: '0', position: 'absolute', top: '0', width: `${PDF_SLIDE_WIDTH}px` });
+  const originals = slide.querySelectorAll('.goti-notes-box');
+  clone.querySelectorAll('.goti-notes-box').forEach((box, index) => {
+    const text = originals[index].querySelector('textarea').value.trim();
+    if (!text) { box.remove(); return; }
+    const note = clone.ownerDocument.createElement('div');
+    note.className = 'goti-notes-text';
+    text.split('\n').forEach((line) => { const row = clone.ownerDocument.createElement('p'); row.textContent = line || '\u00a0'; note.append(row); });
+    box.querySelector('textarea').replaceWith(note);
+  });
+  clone.querySelectorAll('svg text').forEach((text) => { const { fill, font } = view.getComputedStyle(text); Object.assign(text.style, { fill, font }); });
+}
+// Zonas que no se deben cortar y tablas cuyo encabezado se repite, en píxeles desde el borde superior.
+function measurePdfSlide(clone) {
+  const { top, left, height } = clone.getBoundingClientRect();
+  const span = (element, extra = 0) => { const box = element.getBoundingClientRect(); return [box.top - top, box.bottom - top + extra]; };
+  const blocks = [...clone.querySelectorAll('tr, li, p, h4, svg, .goti-tile, .dude-bars > div, .dude-columns, .dude-months, .dude-flags > div, .dude-legend, .dude-total')].map((element) => span(element));
+  clone.querySelectorAll('h3, h4, thead, .dude-heading').forEach((element) => blocks.push(span(element, 60)));
+  const tables = [...clone.querySelectorAll('table')].filter((table) => table.tHead).map((table) => { const box = table.getBoundingClientRect(); return { head: span(table.tHead), body: span(table), x: box.left - left, width: box.width }; });
+  return { height, blocks, tables };
+}
+function pdfSlideCuts({ height, blocks, tables }, pageHeight) {
+  const pages = [];
+  let start = 0;
+  while (height - start > 1) {
+    const open = tables.filter(({ head, body }) => start > head[1] - 1 && start < body[1] - 1);
+    const header = Math.max(0, ...open.map(({ head }) => head[1] - head[0]));
+    const limit = start + pageHeight - header;
+    let end = Math.min(limit, height);
+    if (end < height) {
+      for (let block = true; block;) {
+        block = blocks.find(([from, to]) => from < end - 0.5 && to > end + 0.5);
+        if (block) [end] = block;
+      }
+      if (end <= start + 40) end = limit;
+    }
+    pages.push({ start, end, header, open });
+    start = end;
+  }
+  return pages;
+}
+async function downloadReportPdf(button, report, fileName) {
+  const slides = [...report.querySelectorAll('.goti-slide')];
+  if (!slides.length) { showToast('No hay un reporte para descargar.'); return; }
+  const label = button.textContent;
+  button.disabled = true;
+  try {
+    button.textContent = 'Generando PDF…';
+    await loadPdfLibraries();
+    const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+    const pageHeight = (PDF_SLIDE_WIDTH * PDF_PAGE.height) / PDF_PAGE.width;
+    let first = true;
+    for (const [index, slide] of slides.entries()) {
+      button.textContent = `Generando PDF… ${index + 1} de ${slides.length}`;
+      let layout;
+      const canvas = await window.html2canvas(slide, {
+        backgroundColor: '#ffffff', logging: false, scale: PDF_SCALE, scrollX: 0, scrollY: 0, windowWidth: PDF_SLIDE_WIDTH, windowHeight: Math.round(pageHeight),
+        ignoreElements: (element) => document.body.contains(element) && !element.contains(slide) && !slide.contains(element),
+        onclone: (copy, clone) => { preparePdfSlide(clone, slide, copy.defaultView); layout = measurePdfSlide(clone); }
+      });
+      // Si se pasa por poco, se reduce para que quede en una sola hoja.
+      const fits = layout.height <= pageHeight * 1.2;
+      const pages = fits ? [{ start: 0, end: layout.height, header: 0, open: [] }] : pdfSlideCuts(layout, pageHeight);
+      pages.forEach(({ start, end, header, open }) => {
+        const page = document.createElement('canvas');
+        page.width = canvas.width;
+        page.height = Math.ceil((end - start + header) * PDF_SCALE);
+        const context = page.getContext('2d');
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, page.width, page.height);
+        const draw = (from, size, to, x = 0, span = PDF_SLIDE_WIDTH) => context.drawImage(canvas, ...[x, from, span, size, x, to, span, size].map((value) => value * PDF_SCALE));
+        open.forEach(({ head, x, width }) => draw(head[0], head[1] - head[0], header - (head[1] - head[0]), x, width));
+        draw(start, end - start, header);
+        const width = Math.min(PDF_PAGE.width, (PDF_PAGE.height * page.width) / page.height);
+        if (!first) pdf.addPage();
+        first = false;
+        pdf.addImage(page.toDataURL('image/jpeg', 0.9), 'JPEG', PDF_PAGE.margin + (PDF_PAGE.width - width) / 2, PDF_PAGE.margin, width, (width * page.height) / page.width);
+      });
+    }
+    pdf.save(fileName);
+    showToast('PDF descargado.');
+  } catch (error) {
+    console.error(error);
+    showToast('No se pudo generar el PDF. Revisa tu conexión a internet e inténtalo de nuevo.');
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
+function reportPdfName(name) {
+  const now = new Date();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  return `${name} ${date}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
+}
+document.querySelector('#gotiPdf').addEventListener('click', (event) => downloadReportPdf(event.currentTarget, document.querySelector('#gotiReport'), reportPdfName(`Seguimiento por país - ${gotiSelectionLabel(gotiSelection.countries)}`)));
+document.querySelector('#dudePdf').addEventListener('click', (event) => downloadReportPdf(event.currentTarget, document.querySelector('#dudeReport'), reportPdfName('Seguimiento DU-DE')));
+// Notas de los dos reportes: data-notes-key es la selección de países o DUDE_NOTES_KEY.
+document.querySelector('#followup').addEventListener('input', (event) => {
   if (!event.target.matches('[data-goti-notes]')) return;
-  const country = gotiNotesKey();
-  const slide = Number(event.target.dataset.gotiNotes);
-  const changed = event.target.value !== gotiSavedNote(country, slide);
-  if (changed) gotiNoteDrafts.set(`${country}|${slide}`, event.target.value); else gotiNoteDrafts.delete(`${country}|${slide}`);
   const box = event.target.closest('.goti-notes-box');
+  const key = box.dataset.notesKey;
+  const slide = Number(event.target.dataset.gotiNotes);
+  const changed = event.target.value !== gotiSavedNote(key, slide);
+  if (changed) gotiNoteDrafts.set(`${key}|${slide}`, event.target.value); else gotiNoteDrafts.delete(`${key}|${slide}`);
   box.querySelector('[data-goti-save]').disabled = !changed;
   box.querySelector('[data-goti-clear]').disabled = !event.target.value;
   box.querySelector('[role="status"]').textContent = changed ? 'Cambios sin guardar' : '';
 });
-document.querySelector('#gotiReport').addEventListener('click', (event) => {
+document.querySelector('#followup').addEventListener('click', (event) => {
   const button = event.target.closest('[data-goti-save]');
   if (!button) return;
-  const country = gotiNotesKey();
   const slide = Number(button.dataset.gotiSave);
   const box = button.closest('.goti-notes-box');
-  try { gotiSaveNote(country, slide, box.querySelector('[data-goti-notes]').value); }
+  const key = box.dataset.notesKey;
+  try { gotiSaveNote(key, slide, box.querySelector('[data-goti-notes]').value); }
   catch { showToast('No se pudieron guardar las notas en el navegador.'); return; }
-  gotiNoteDrafts.delete(`${country}|${slide}`);
+  gotiNoteDrafts.delete(`${key}|${slide}`);
   button.disabled = true;
   box.querySelector('[role="status"]').textContent = 'Guardado';
-  showToast(`Notas de ${country} guardadas.`);
+  showToast(`Notas de ${key} guardadas.`);
 });
 // Limpiar vacía el cuadro; la nota guardada solo se borra al presionar Guardar.
-document.querySelector('#gotiReport').addEventListener('click', (event) => {
+document.querySelector('#followup').addEventListener('click', (event) => {
   const button = event.target.closest('[data-goti-clear]');
   if (!button) return;
   const box = button.closest('.goti-notes-box');
