@@ -651,8 +651,9 @@ function gotiNotesBlock(slide, country) {
   if (isScopedUser()) return '';
   const draft = gotiNoteDrafts.get(`${country}|${slide}`);
   const pending = draft !== undefined;
+  const text = pending ? draft : gotiSavedNote(country, slide);
   return `
-    <section class="goti-box goti-notes-box"><h3>Notas del período</h3><textarea class="goti-notes" data-goti-notes="${slide}" rows="3" aria-label="Notas del período, diapositiva ${slide}" placeholder="Escribe las notas de ${escapeHtml(country)} para esta sección.">${escapeHtml(pending ? draft : gotiSavedNote(country, slide))}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${slide}"${pending ? '' : ' disabled'}>Guardar</button></div></section>`;
+    <section class="goti-box goti-notes-box"><h3>Notas del período</h3><textarea class="goti-notes" data-goti-notes="${slide}" rows="3" aria-label="Notas del período, diapositiva ${slide}" placeholder="Escribe las notas de ${escapeHtml(country)} para esta sección.">${escapeHtml(text)}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${slide}"${pending ? '' : ' disabled'}>Guardar</button><button class="button-secondary" type="button" data-goti-clear="${slide}"${text ? '' : ' disabled'}>Limpiar</button></div></section>`;
 }
 
 function renderGotiAudits(model) {
@@ -824,6 +825,7 @@ document.querySelector('#gotiReport').addEventListener('input', (event) => {
   if (changed) gotiNoteDrafts.set(`${country}|${slide}`, event.target.value); else gotiNoteDrafts.delete(`${country}|${slide}`);
   const box = event.target.closest('.goti-notes-box');
   box.querySelector('[data-goti-save]').disabled = !changed;
+  box.querySelector('[data-goti-clear]').disabled = !event.target.value;
   box.querySelector('[role="status"]').textContent = changed ? 'Cambios sin guardar' : '';
 });
 document.querySelector('#gotiReport').addEventListener('click', (event) => {
@@ -838,4 +840,15 @@ document.querySelector('#gotiReport').addEventListener('click', (event) => {
   button.disabled = true;
   box.querySelector('[role="status"]').textContent = 'Guardado';
   showToast(`Notas de ${country} guardadas.`);
+});
+// Limpiar vacía el cuadro; la nota guardada solo se borra al presionar Guardar.
+document.querySelector('#gotiReport').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-goti-clear]');
+  if (!button) return;
+  const box = button.closest('.goti-notes-box');
+  const field = box.querySelector('[data-goti-notes]');
+  field.value = '';
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  if (!box.querySelector('[data-goti-save]').disabled) box.querySelector('[role="status"]').textContent = 'Presiona Guardar para borrar la nota guardada';
+  field.focus();
 });
