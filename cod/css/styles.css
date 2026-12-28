@@ -390,6 +390,8 @@ body.auth-locked .login-screen { align-items: center; background: var(--navy); d
 .dude-center { margin: 0 auto; max-width: 620px; }
 .dude-callout { background: #eef3fb; border-radius: 6px; font-size: 13px; margin: 12px 0; padding: 10px 14px; }
 .dude-callout p { margin: 2px 0; }
+.dude-group { font-size: 12px; }
+.dude-group p:first-child { font-weight: 700; }
 .dude-notes h4 { color: #0f2f7a; font-size: 14px; margin: 14px 0 0; }
 .dude-wide-left { display: grid; gap: 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .dude-wide-left > * { align-self: start; min-width: 0; }
@@ -407,13 +409,14 @@ body.auth-locked .login-screen { align-items: center; background: var(--navy); d
 .dude-columns .bars { align-items: end; border-bottom: 1px solid #b9c4c1; display: flex; flex: 1; gap: 2px; justify-content: center; }
 .dude-columns .bars > div { flex: 1; max-width: 62px; position: relative; }
 .dude-columns .bars b { font-size: 11px; left: 50%; position: absolute; top: -17px; transform: translateX(-50%); white-space: nowrap; }
-.dude-columns span { font-size: 11px; min-height: 30px; overflow-wrap: anywhere; padding-top: 5px; text-align: center; }
+.dude-columns span { font-size: 11px; min-height: 40px; overflow-wrap: anywhere; padding-top: 5px; text-align: center; }
 .dude-legend { font-size: 12px; margin-bottom: 0; margin-top: 10px; }
 .dude-legend span { margin-right: 16px; }
 .dude-legend i { display: inline-block; height: 9px; margin-right: 6px; width: 18px; }
 .dude-chart-row > div > strong { display: block; font-size: 12px; text-align: center; }
 #dudeReport .dude-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
 .dude-top .dude-table th, .dude-top .dude-table td { font-size: 11px; padding: 5px 5px; }
+#dudeReport .goti-columns.two .goti-box .dude-table th, #dudeReport .goti-columns.two .goti-box .dude-table td { padding-left: 5px; padding-right: 5px; }
 .dude-top .dude-scroll { max-height: 640px; }
 .dude-top .dude-chart-row { gap: 10px; grid-template-columns: 84px minmax(0, 1fr); }
 .dude-top .dude-donut { width: 84px; }
