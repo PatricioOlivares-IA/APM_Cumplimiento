@@ -83,7 +83,6 @@ function dudeDonut(values, unit) {
 }
 function dudeBox(title, tone, body) { return `<section class="goti-box"><h3 class="${tone}">${escapeHtml(title)}</h3>${body}</section>`; }
 function dudeNote(text) { return `<p class="goti-footnote">${escapeHtml(text)}</p>`; }
-function dudeNotes(items) { return `<div class="dude-notes"><h4>Notas importantes</h4>${gotiList(items.filter(Boolean).map(escapeHtml))}</div>`; }
 function dudeCallout(items) { return `<div class="dude-callout">${items.map((item) => `<p>${escapeHtml(item)}</p>`).join('')}</div>`; }
 // Desglose de "Colombia y Centroamérica": entries es [qué se cuenta, [valores de país de los registros]].
 function dudeGroupNote(entries) {
@@ -139,7 +138,6 @@ function dudeAudits(data, add) {
   const delayHeaders = ['País', 'Tasks Delay', 'Tasks ≤10gg', 'Tasks >10gg'];
   const kpmg = dudeAuditStates(data.kpmg, [['Closed', 'Closed'], ['Integration', 'Integration'], ['Open', 'Open'], ['Rework', 'Rework'], ['Verified', 'Verified']]);
   const pwc = dudeAuditStates(data.pwc, [['Closed', 'Closed'], ['Further Analysis', 'F. Analysis'], ['Open', 'Open'], ['Proposal Reject', 'P. Reject'], ['Verified', 'Verified']]);
-  const late = delayed.filter(isLate).map((row) => `${String(row.Application ?? '').replace(/\s*\[[^\]]+\]\s*$/, '').trim()} (${row['Número']} -${gotiNumber(row['Delay Days'])} días)`);
   add(1, 'Estatus Auditorías Externas', `KPMG y PWC - actualizado al ${data.loads.audits}`, data.loads.audits, `
     <div class="goti-columns two">
       ${dudeBox(`Auditoría KPMG - FY ${gotiMainFiscalYear(data.kpmg) || data.year}`, 'navy', kpmg.table)}
@@ -147,11 +145,7 @@ function dudeAudits(data, add) {
       ${dudeBox('Auditoría KPMG — Tasks en Delay', 'navy', `<div class="dude-split">${kpmg.chart}${dudeTable(delayHeaders, dudeCountryOrder(delayed.map(dudeAuditCountry)).map((country) => line(country, delayed.filter((row) => dudeAuditCountry(row) === country))), { numeric: [1, 2, 3], total: line('Total', delayed), empty: 'Sin tareas con retraso.' })}</div>`)}
       ${dudeBox('Monitoreo PWC — Tasks en Delay', 'navy', `<div class="dude-split">${pwc.chart}${dudeTable(delayHeaders, [], { empty: 'Sin datos: el Excel de PWC no trae los días de retraso.' })}</div>`)}
     </div>
-    ${dudeGroupNote([['Tareas KPMG:', data.kpmg.map((row) => row.Country)], ['Tareas PWC:', data.pwc.map((row) => row.Country)]])}
-    ${dudeNotes([
-    'Seguimiento semanal los martes con los System Manager involucrados en la auditoría de KPMG e Independiente.',
-    late.length && `Se solicita priorizar el cierre de las tareas KPMG que presentan retraso: ${late.join(', ')}.`
-  ])}`);
+    ${dudeGroupNote([['Tareas KPMG:', data.kpmg.map((row) => row.Country)], ['Tareas PWC:', data.pwc.map((row) => row.Country)]])}`);
 }
 // Diapositivas 4 a 6 · Auditoría 26054, una por país
 function dudeInternalAudit(data, add) {
@@ -192,7 +186,6 @@ function dudeBiaRa(data, add) {
   const ra = dudeMissingDate(data, 'Risk Analysis Validity Date');
   const both = bia.filter((row) => ra.includes(row)).length;
   const count = (rows, country) => rows.filter((row) => dudeCountry(row.Country) === country).length;
-  const share = (rows) => dudePercent(count(rows, 'Chile') + count(rows, DUDE_COLOMBIA_CA), rows.length);
   const groups = dudeCountryOrder([...bia, ...ra].map((row) => dudeCountry(row.Country))).map((country) => [country === GOTI_REGIONAL ? 'Multipaís' : country, [count(bia, country), count(ra, country)]]);
   add(1, 'BIA/RA faltantes y obsolescencia tecnológica', 'Sistemas relevantes para energizarse, con acciones de actualización en curso', data.loads.apm, `
     <div class="dude-wide-left"><div>
@@ -201,8 +194,7 @@ function dudeBiaRa(data, add) {
     </div>
       ${dudeBox('Obsolescencia tecnológica', 'orange', `<p class="dude-sub">Sistemas propuestos para inclusión y seguimiento en TUP</p><p class="dude-empty">${DUDE_NO_SOURCE}</p>`)}
     </div>
-    ${dudeGroupNote([['Sin BIA:', bia.map((row) => row.Country)], ['Sin RA:', ra.map((row) => row.Country)]])}
-    ${dudeNotes([(bia.length || ra.length) && `Chile, Colombia y Centroamérica concentran ${share(bia)} de los BIA faltantes y ${share(ra)} de los RA faltantes`, 'Detalle de los sistemas en los anexos de esta presentación'])}`);
+    ${dudeGroupNote([['Sin BIA:', bia.map((row) => row.Country)], ['Sin RA:', ra.map((row) => row.Country)]])}`);
 }
 
 // Diapositivas 9 a 13 · Patching. El país sale del código APM en la CMDB.
@@ -425,8 +417,8 @@ function renderDudeReport() {
   const plain = (section, name, body) => slides.push(`<article class="panel goti-slide dude-plain ${name}" data-dude-start="${section}"><span class="dude-page">${slides.length + 1}</span>${body}</article>`);
   const agenda = (section) => plain(section, 'agenda', `<h2>Agenda</h2><ol>${DUDE_AGENDA.map((label, index) => `<li${index + 1 === section ? ' class="current" aria-current="true"' : ''}><b>${index + 1}</b>${escapeHtml(label)}</li>`).join('')}</ol>`);
   // Cada diapositiva con contenido tiene su cuadro de notas; donde la presentación ya trae una lista automática, el cuadro es adicional.
-  const notes = (body) => gotiNotesBlock(slides.length + 1, DUDE_NOTES_KEY, body.includes('class="dude-notes"') ? 'Notas importantes adicionales' : 'Notas importantes', 'Escribe las notas importantes de esta diapositiva.');
-  const add = (section, title, subtitle, updated, body, flag) => slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body + notes(body)).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
+  const notes = () => gotiNotesBlock(slides.length + 1, DUDE_NOTES_KEY, 'Notas importantes adicionales', 'Escribe las notas importantes de esta diapositiva.');
+  const add = (section, title, subtitle, updated, body, flag) => slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body + notes()).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
   const month = new Date().toLocaleDateString('es-CL', { month: 'long' });
   plain(0, 'cover', `<h2>Seguimiento Governance DU/DE</h2><p>Compliance &amp; Cyber Security</p><p>ICT AR, CL, CO &amp; CA</p><p>${month[0].toUpperCase()}${month.slice(1)} ${data.year}</p>`);
   // Mismo orden que la presentación: CERT va antes que hacking ético y SpringLAB solo figura en la agenda.
