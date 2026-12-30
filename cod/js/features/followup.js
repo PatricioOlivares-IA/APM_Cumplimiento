@@ -147,36 +147,43 @@ function dudeAudits(data, add) {
     </div>
     ${dudeGroupNote([['Tareas KPMG:', data.kpmg.map((row) => row.Country)], ['Tareas PWC:', data.pwc.map((row) => row.Country)]])}`);
 }
-// Diapositivas 4 a 6 · Auditoría 26054, una por país
+// Auditoría interna: una diapositiva por cada código y país que trae el Excel.
 function dudeInternalAudit(data, add) {
   const loaded = (internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length > 0;
   const missing = '<p class="dude-empty">Sin datos: falta el Excel "Auditoria Interna Enel".</p>';
   const names = ['ICT', 'ICT/BSN', 'BSN'];
   const plural = (count, one, many) => `${gotiFormat(count)} ${count === 1 ? one : many}`;
-  DUDE_MAIN_COUNTRIES.forEach((country) => {
-    const audit = internalAuditSummary(data.internal.filter((row) => dudeCountry(row['País']) === country));
-    const { plans, tasks, overdue, assigned, byDate } = audit;
+  const rowsOf = (country) => data.internal.filter((row) => dudeCountry(row['País']) === country);
+  const countriesOf = (code) => dudeCountryOrder(data.internal.filter((row) => ['Plan', 'Tarea'].includes(row.Tipo) && internalAuditCode(row) === code).map((row) => dudeCountry(row['País'])));
+  const pages = loaded ? internalAuditCodes(data.internal).flatMap((code) => countriesOf(code).map((country) => [code, country])) : DUDE_MAIN_COUNTRIES.map((country) => ['26054', country]);
+  if (!pages.length) add(1, 'Auditoría interna', 'Seguimientos planes de acción', gotiLastLoad(['Auditoria Interna']), '<p class="dude-empty">Sin tareas de auditoría interna asignadas.</p>', undefined, 'auditoria');
+  pages.forEach(([code, country]) => {
+    const audit = internalAuditSummary(rowsOf(country), code);
+    const { plans, items, overdue, assigned, byDate } = audit;
+    const [one, many, doneOne, doneMany] = audit.units;
+    // Las notas de la 26054 conservan el número que tenían (4 a 6); las demás se guardan por código y país.
+    const mainIndex = code === '26054' ? DUDE_MAIN_COUNTRIES.indexOf(country) : -1;
     const plan = (name) => (loaded ? gotiFormat(assigned(plans, name).length) : 's/d');
-    const shares = names.map((name) => assigned(tasks, name).length);
+    const shares = names.map((name) => assigned(items, name).length);
     const business = assigned(audit.pending, 'BSN');
     const late = overdue.filter(audit.isApproval).length;
-    const distribution = tasks.length
-      ? `<div class="dude-split">${dudeDonut(shares, 'tareas')}<div class="dude-audit-legend">${names.map((name, index) => `<p><i style="background:${dudeColor(index)}"></i>${name}<b>${shares[index]} | ${dudePercent(shares[index], tasks.length)}</b></p>`).join('')}</div></div>`
+    const distribution = items.length
+      ? `<div class="dude-split">${dudeDonut(shares, many)}<div class="dude-audit-legend">${names.map((name, index) => `<p><i style="background:${dudeColor(index)}"></i>${name}<b>${shares[index]} | ${dudePercent(shares[index], items.length)}</b></p>`).join('')}</div></div>`
       : '<p class="dude-empty">Sin registros.</p>';
     const messages = gotiList([
-      `${plural(audit.done, 'tarea completada', 'tareas completadas')} de ${gotiFormat(tasks.length)} y ${gotiFormat(audit.approval)} en aprobación del auditor`,
-      overdue.length ? `<b>${plural(overdue.length, 'tarea', 'tareas')} con fecha vencida sin completar:</b> ${gotiFormat(late)} en aprobación del auditor y ${gotiFormat(overdue.length - late)} en curso` : '',
-      audit.upcoming.length ? `Próximo vencimiento: ${plural(audit.upcoming[0][1], 'tarea', 'tareas')} el ${escapeHtml(audit.upcoming[0][0])}` : '',
-      business.length ? `${plural(business.length, 'tarea pendiente', 'tareas pendientes')} a cargo solo del BSN (${escapeHtml(byDate(business).map(([date, count]) => `${count} el ${date}`).join(', '))})` : ''
+      `${plural(audit.done, `${one} ${doneOne}`, `${many} ${doneMany}`)} de ${gotiFormat(items.length)} y ${gotiFormat(audit.approval)} en aprobación del auditor`,
+      overdue.length ? `<b>${plural(overdue.length, one, many)} con fecha vencida sin completar:</b> ${gotiFormat(late)} en aprobación del auditor y ${gotiFormat(overdue.length - late)} en curso` : '',
+      audit.upcoming.length ? `Próximo vencimiento: ${plural(audit.upcoming[0][1], one, many)} el ${escapeHtml(audit.upcoming[0][0])}` : '',
+      business.length ? `${plural(business.length, `${one} pendiente`, `${many} pendientes`)} a cargo solo del BSN (${escapeHtml(byDate(business).map(([date, count]) => `${count} el ${date}`).join(', '))})` : ''
     ]);
-    add(1, `Auditoría ${INTERNAL_AUDIT_CODE} - Emergencias Sistemas GRIDs`, `${country} - Seguimientos planes de acción`, loaded ? gotiLastLoad(['Auditoria Interna']) : 'sin archivo', `
+    add(1, internalAuditTitle(code, data.internal), `${country} - Seguimientos planes de acción`, loaded ? gotiLastLoad(['Auditoria Interna']) : 'sin archivo', `
       <div class="dude-wide-left"><div>
         <div class="goti-tiles">${gotiTile(loaded ? gotiFormat(plans.length) : 's/d', 'Planes totales', '')}${gotiTile(plan('ICT'), 'Planes asignados a ICT', '')}${gotiTile(plan('ICT/BSN'), 'Planes asignados a ICT/BSN', '')}</div>
-        ${dudeBox('Fecha de finalización de tareas por planes', 'navy', `<p class="dude-sub">Cantidad de tareas con cierre previsto por periodo</p>${loaded ? dudeColumns(byDate(tasks).map(([date, count]) => [date, [count]]), [['Tareas', '']]) : missing}`)}
+        ${dudeBox(`Fecha de finalización de ${many === 'planes' ? 'los planes' : 'tareas por planes'}`, 'navy', `<p class="dude-sub">Cantidad de ${many} con cierre previsto por periodo</p>${loaded ? dudeColumns(byDate(items).map(([date, count]) => [date, [count]]), [[many, '']]) : missing}`)}
       </div><div>
-        ${dudeBox('Distribución tareas por asignación', 'navy', `<p class="dude-sub">Participación sobre ${loaded ? `las ${gotiFormat(tasks.length)} tareas` : 'el total de tareas'}</p>${loaded ? distribution : missing}`)}
-        ${dudeBox('MENSAJE CLAVE', 'orange', loaded ? (tasks.length ? messages : '<p class="dude-empty">Sin registros.</p>') : missing)}
-      </div></div>`, country);
+        ${dudeBox(`Distribución ${many} por asignación`, 'navy', `<p class="dude-sub">Participación sobre ${loaded ? `${gotiFormat(items.length)} ${items.length === 1 ? one : many}` : 'el total de tareas'}</p>${loaded ? distribution : missing}`)}
+        ${dudeBox('MENSAJE CLAVE', 'orange', loaded ? (items.length ? messages : '<p class="dude-empty">Sin registros.</p>') : missing)}
+      </div></div>`, country, mainIndex >= 0 ? mainIndex + 4 : `${code}|${country}`);
   });
 }
 // Diapositiva 7 · BIA/RA y obsolescencia
@@ -417,8 +424,13 @@ function renderDudeReport() {
   const plain = (section, name, body) => slides.push(`<article class="panel goti-slide dude-plain ${name}" data-dude-start="${section}"><span class="dude-page">${slides.length + 1}</span>${body}</article>`);
   const agenda = (section) => plain(section, 'agenda', `<h2>Agenda</h2><ol>${DUDE_AGENDA.map((label, index) => `<li${index + 1 === section ? ' class="current" aria-current="true"' : ''}><b>${index + 1}</b>${escapeHtml(label)}</li>`).join('')}</ol>`);
   // Cada diapositiva con contenido tiene su cuadro de notas; donde la presentación ya trae una lista automática, el cuadro es adicional.
-  const notes = () => gotiNotesBlock(slides.length + 1, DUDE_NOTES_KEY, 'Notas importantes adicionales', 'Escribe las notas importantes de esta diapositiva.');
-  const add = (section, title, subtitle, updated, body, flag) => slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body + notes()).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
+  // Las páginas de auditoría interna varían según el Excel: el resto guarda su nota con el número de la presentación (tres páginas de auditoría).
+  let auditPages = 0;
+  const notes = (noteId) => gotiNotesBlock(noteId ?? slides.length + 1 - auditPages + (auditPages ? DUDE_MAIN_COUNTRIES.length : 0), DUDE_NOTES_KEY, 'Notas importantes adicionales', 'Escribe las notas importantes de esta diapositiva.');
+  const add = (section, title, subtitle, updated, body, flag, noteId) => {
+    slides.push(gotiSlide(slides.length + 1, title, subtitle, updated, body + notes(noteId)).replace('<h2>', `<h2>${flag ? dudeFlag(flag) : ''}`));
+    if (noteId !== undefined) auditPages += 1;
+  };
   const month = new Date().toLocaleDateString('es-CL', { month: 'long' });
   plain(0, 'cover', `<h2>Seguimiento Governance DU/DE</h2><p>Compliance &amp; Cyber Security</p><p>ICT AR, CL, CO &amp; CA</p><p>${month[0].toUpperCase()}${month.slice(1)} ${data.year}</p>`);
   // Mismo orden que la presentación: CERT va antes que hacking ético y SpringLAB solo figura en la agenda.
@@ -460,6 +472,11 @@ const GOTI_CODE_COLUMNS = { HE_SIN_PLAN: 'APM_ApplicationCode', HE_CON_PLAN: 'AP
 function gotiTable(name) {
   const rows = internalTables.get(name) || [];
   if (!isScopedUser()) return rows;
+  // La auditoría interna trae los nombres de los responsables: se muestran las tareas propias y sus planes.
+  if (name === 'DATOS_AUDITORIA_INTERNA') {
+    const own = internalAuditRows(String(currentUser.name || '-'));
+    return [...own.plans, ...own.tasks];
+  }
   const ownApps = scopeApplicationRows(internalTables.get('DATO_APM') || []);
   if (name === 'DATO_APM') return ownApps;
   const codes = new Set(ownApps.map((row) => normalizeApmCode(row['Digital Object Code'])).filter(Boolean));
@@ -468,12 +485,7 @@ function gotiTable(name) {
   // Auditorías: el código viene dentro de un texto. AP08251 no debe coincidir con AP08251.16.
   const patterns = [...codes].map((code) => new RegExp(`(^|[^a-z0-9])${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9]|\\.\\d)`));
   const isOwn = (value) => { const text = normalizeApmCode(value); return patterns.some((pattern) => pattern.test(text)); };
-  if (name !== 'DATOS_AUDITORIA_INTERNA') return rows.filter((row) => isOwn(row.Application));
-  // Los planes no traen código APM: se muestran los de las tareas propias.
-  const planKey = (row) => [row['País'], row['Código Auditoría'], row.Plan].join('|');
-  const ownTasks = rows.filter((row) => row.Tipo === 'Tarea' && isOwn(row['Code APM']));
-  const ownPlans = new Set(ownTasks.map(planKey));
-  return [...rows.filter((row) => row.Tipo === 'Plan' && ownPlans.has(planKey(row))), ...ownTasks];
+  return rows.filter((row) => isOwn(row.Application));
 }
 // Los Excel de hacking ético traen algunos países en inglés y la CMDB en español.
 const GOTI_COUNTRY_ALIASES = { brazil: 'brasil', spain: 'espana' };
@@ -541,10 +553,21 @@ function gotiLastLoad(historyTypes) {
   return formatReportValue(new Date(Math.max(...dates.map((date) => date.getTime()))));
 }
 
-// Auditoría interna 26054: la usan Seguimiento por país y las diapositivas 4 a 6 de DU/DE. "En aprobación del auditor" cuenta como pendiente.
-const INTERNAL_AUDIT_CODE = '26054';
-function internalAuditSummary(rows) {
-  const own = rows.filter((row) => String(row['Código Auditoría']).trim() === INTERNAL_AUDIT_CODE);
+// Auditoría interna: la usan los dos reportes. Los códigos salen del Excel, así que uno nuevo aparece solo al cargarlo.
+// El Excel no trae el nombre de la auditoría: aquí van los conocidos; los demás usan la fase del proceso si es una sola.
+const INTERNAL_AUDIT_NAMES = { 26054: 'Emergencias Sistemas GRIDs', 26055: 'Continuidad y Disponibilidad de las TLC EGP&TG' };
+function internalAuditCode(row) { return String(row['Código Auditoría'] ?? '').trim() || 'sin código'; }
+function internalAuditCodes(rows) {
+  return [...new Set(rows.filter((row) => ['Plan', 'Tarea'].includes(row.Tipo)).map(internalAuditCode))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+}
+function internalAuditTitle(code, rows) {
+  const phases = [...new Set(rows.filter((row) => internalAuditCode(row) === code).map((row) => String(row['FASE DEL PROCESO'] ?? '').trim()).filter(Boolean))];
+  const name = INTERNAL_AUDIT_NAMES[code] || (phases.length === 1 ? phases[0] : '');
+  return `Auditoría ${code}${name ? ` - ${name}` : ''}`;
+}
+// "En aprobación del auditor" cuenta como pendiente. Si una auditoría todavía no tiene tareas, se resumen sus planes.
+function internalAuditSummary(rows, code) {
+  const own = rows.filter((row) => internalAuditCode(row) === code);
   const plans = own.filter((row) => row.Tipo === 'Plan');
   const tasks = own.filter((row) => row.Tipo === 'Tarea');
   const now = new Date();
@@ -552,13 +575,15 @@ function internalAuditSummary(rows) {
   const isDone = (row) => normalizeHeader(row.Estado).startsWith('complet');
   const isApproval = (row) => normalizeHeader(row.Estado).includes('aprobacion');
   const assigned = (list, name) => list.filter((row) => normalizeHeader(row['Asignación']) === normalizeHeader(name));
-  const pending = tasks.filter((row) => !isDone(row));
+  const items = tasks.length ? tasks : plans;
+  const pending = items.filter((row) => !isDone(row));
   const overdue = pending.filter((row) => row['Due Date'] && String(row['Due Date']) < today);
   const byDate = (list) => gotiCountBy(list, (row) => row['Due Date']).sort((a, b) => a[0].localeCompare(b[0])).map(([date, count]) => [formatReportValue(date), count]);
   return {
-    plans, tasks, pending, overdue, assigned, byDate, isApproval,
-    done: tasks.length - pending.length,
-    approval: tasks.filter(isApproval).length,
+    code, plans, tasks, items, pending, overdue, assigned, byDate, isApproval,
+    units: tasks.length ? ['tarea', 'tareas', 'completada', 'completadas'] : ['plan', 'planes', 'completado', 'completados'],
+    done: items.length - pending.length,
+    approval: items.filter(isApproval).length,
     upcoming: byDate(pending.filter((row) => String(row['Due Date'] ?? '') >= today))
   };
 }
@@ -572,7 +597,8 @@ function buildGotiModel(selection) {
   const kpmg = gotiTable('DATOS_AUDITORIA_KPMG_ICART').filter((row) => gotiMatchesCountry(row.Country, selection));
   const kpmgDelayed = kpmg.filter((row) => !gotiIsClosed(row) && gotiNumber(row['Delay Days']) > 0);
   const pwc = gotiTable('DATOS_AUDITORIA_IMP_ICART').filter((row) => gotiMatchesCountry(row.Country, selection));
-  const internal = internalAuditSummary(gotiTable('DATOS_AUDITORIA_INTERNA').filter((row) => gotiMatchesCountry(row['País'], selection)));
+  const internalRows = gotiTable('DATOS_AUDITORIA_INTERNA').filter((row) => gotiMatchesCountry(row['País'], selection));
+  const internal = internalAuditCodes(internalRows).map((code) => ({ ...internalAuditSummary(internalRows, code), title: internalAuditTitle(code, internalRows) }));
 
   // Hacking ético
   const withoutPlan = gotiTable('HE_SIN_PLAN').filter((row) => gotiMatchesCountry(row.APM_Countries, selection));
@@ -696,7 +722,7 @@ function gotiReadNotes() {
 function gotiSavedNote(country, slide) {
   const saved = gotiReadNotes()[country];
   // Antes había una sola nota por país (texto): corresponde a la diapositiva 1.
-  if (typeof saved === 'string') return slide === 1 ? saved : '';
+  if (typeof saved === 'string') return String(slide) === '1' ? saved : '';
   return saved?.[slide] || '';
 }
 function gotiSaveNote(country, slide, text) {
@@ -712,48 +738,51 @@ function gotiNotesBlock(slide, country, title = 'Notas del período', placeholde
   const pending = draft !== undefined;
   const text = pending ? draft : gotiSavedNote(country, slide);
   return `
-    <section class="goti-box goti-notes-box" data-notes-key="${escapeHtml(country)}"><h3>${escapeHtml(title)}</h3><textarea class="goti-notes" data-goti-notes="${slide}" rows="3" aria-label="${escapeHtml(title)}, diapositiva ${slide}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(text)}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${slide}"${pending ? '' : ' disabled'}>Guardar</button><button class="button-secondary" type="button" data-goti-clear="${slide}"${text ? '' : ' disabled'}>Limpiar</button></div></section>`;
+    <section class="goti-box goti-notes-box" data-notes-key="${escapeHtml(country)}"><h3>${escapeHtml(title)}</h3><textarea class="goti-notes" data-goti-notes="${escapeHtml(slide)}" rows="3" aria-label="${escapeHtml(title)}, ${escapeHtml(slide)}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(text)}</textarea><div class="goti-notes-actions"><span role="status">${pending ? 'Cambios sin guardar' : ''}</span><button class="button-secondary" type="button" data-goti-save="${escapeHtml(slide)}"${pending ? '' : ' disabled'}>Guardar</button><button class="button-secondary" type="button" data-goti-clear="${escapeHtml(slide)}"${text ? '' : ' disabled'}>Limpiar</button></div></section>`;
 }
 
 // Formato de la presentación GOTI: tareas por fecha de vencimiento y, dentro de cada fecha, por tema del plan.
 function gotiInternalAudit(audit) {
-  if (!audit.tasks.length) return '<p class="goti-footnote">Sin tareas de auditoría interna para esta selección.</p>';
   const planKey = (row) => `${row['País']}|${row.Plan}`;
   const planByKey = new Map(audit.plans.map((row) => [planKey(row), row]));
   // El tema es la primera línea del hallazgo, sin "Finding N –".
-  const topic = (key) => String(planByKey.get(key)?.FINDING ?? '').split('\n')[0].replace(/^finding\s*\d+\s*[–-]\s*/i, '').trim() || 'Sin hallazgo en la hoja de planes';
-  const severalCountries = new Set(audit.tasks.map((row) => row['País'])).size > 1;
+  const topic = (row) => String(row.FINDING ?? planByKey.get(planKey(row))?.FINDING ?? '').split('\n')[0].replace(/^finding\s*\d+\s*[–-]\s*/i, '').trim() || 'Sin hallazgo en la hoja de planes';
+  const severalCountries = new Set(audit.items.map((row) => row['País'])).size > 1;
   const states = (rows) => {
     const pending = rows.filter((row) => audit.pending.includes(row));
     const approval = pending.filter(audit.isApproval).length;
     const running = pending.length - approval;
-    const parts = [[rows.length - pending.length, 'completada', 'completadas'], [approval, 'en aprobación del auditor', 'en aprobación del auditor'], [running, 'en curso', 'en curso']].filter(([count]) => count);
+    const parts = [[rows.length - pending.length, audit.units[2], audit.units[3]], [approval, 'en aprobación del auditor', 'en aprobación del auditor'], [running, 'en curso', 'en curso']].filter(([count]) => count);
     return parts.map(([count, one, many]) => `${gotiFormat(count)} ${count === 1 ? one : many}`).join(', ');
   };
-  const dates = [...new Set(audit.tasks.map((row) => String(row['Due Date'] ?? '')))].sort();
+  const dates = [...new Set(audit.items.map((row) => String(row['Due Date'] ?? '')))].sort();
   const months = dates.map((date) => {
-    const rows = audit.tasks.filter((row) => String(row['Due Date'] ?? '') === date);
+    const rows = audit.items.filter((row) => String(row['Due Date'] ?? '') === date);
     const late = audit.overdue.some((row) => String(row['Due Date']) === date);
     const items = [...new Set(rows.map(planKey))].map((key) => {
       const own = rows.filter((row) => planKey(row) === key);
       const [country, plan] = key.split('|');
       const assigned = [...new Set(own.map((row) => row['Asignación']))].join(' y ');
-      return `<b>${own.length}</b> ${escapeHtml(topic(key))} <small>${escapeHtml(`${severalCountries ? `${country} · ` : ''}Plan ${plan} · ${assigned} · ${states(own)}`)}</small>`;
+      return `<b>${own.length}</b> ${escapeHtml(topic(own[0]))} <small>${escapeHtml(`${severalCountries ? `${country} · ` : ''}Plan ${plan} · ${assigned} · ${states(own)}`)}</small>`;
     });
-    return `<div class="goti-due${late ? ' late' : ''}"><p><b>${escapeHtml(date ? formatReportValue(date) : 'Sin fecha')}</b><span>${gotiFormat(rows.length)} ${rows.length === 1 ? 'tarea' : 'tareas'}</span>${late ? '<em>Vencida</em>' : ''}</p>${gotiList(items)}</div>`;
+    return `<div class="goti-due${late ? ' late' : ''}"><p><b>${escapeHtml(date ? formatReportValue(date) : 'Sin fecha')}</b><span>${gotiFormat(rows.length)} ${rows.length === 1 ? audit.units[0] : audit.units[1]}</span>${late ? '<em>Fecha vencida</em>' : ''}</p>${gotiList(items)}</div>`;
   }).join('');
-  return `${months}<p class="goti-footnote">Auditoría ${INTERNAL_AUDIT_CODE}. Por completar = todas las tareas que no están completadas, incluidas las que esperan la aprobación del auditor.</p>`;
+  return `<h4 class="goti-audit-code">${escapeHtml(audit.title)}</h4>${months}`;
 }
 
 function renderGotiAudits(model) {
   const { audits, scope } = model;
+  const internalPending = audits.internal.filter((audit) => audit.tasks.length).reduce((total, audit) => total + audit.pending.length, 0);
+  const internalDetail = audits.internal.map((audit) => (audit.tasks.length ? `${audit.code}: ${audit.pending.length}` : `${audit.code}: ${audit.pending.length} ${audit.pending.length === 1 ? 'plan' : 'planes'}`)).join(' · ');
   const internalBlock = audits.internalLoaded
-    ? gotiInternalAudit(audits.internal)
+    ? (audits.internal.length
+      ? `${audits.internal.map(gotiInternalAudit).join('')}<p class="goti-footnote">Por completar = todo lo que no está completado, incluido lo que espera la aprobación del auditor. Si una auditoría no tiene tareas, se muestran sus planes.</p>`
+      : '<p class="goti-footnote">Sin tareas de auditoría interna para esta selección.</p>')
     : gotiMissing('auditoría interna', 'carga "Auditoria Interna Enel" en Cargas de datos.');
   const fy = (year) => (year ? ` FY${escapeHtml(year)}` : '');
   return gotiSlide(1, 'Seguimiento de tareas y auditorías externas', `${scope} · Auditoría interna y auditorías externas KPMG / PWC`, model.loads.audits, `
     <div class="goti-tiles">
-      ${gotiTile(audits.internalLoaded ? gotiFormat(audits.internal.pending.length) : 's/d', `Auditoría interna ${INTERNAL_AUDIT_CODE} · Tareas por completar`, audits.internalLoaded ? audits.internal.byDate(audits.internal.pending).map(([date, count]) => `${count} al ${date}`).join(' · ') : 'Falta cargar el archivo')}
+      ${gotiTile(audits.internalLoaded ? gotiFormat(internalPending) : 's/d', 'Auditoría interna · Tareas por completar', audits.internalLoaded ? internalDetail : 'Falta cargar el archivo')}
       ${gotiTile(`${audits.kpmgClosed} / ${audits.kpmgDelayed}`, 'KPMG (externa)', 'Tareas cerradas / con retraso', 'green')}
       ${gotiTile(`${audits.pwcClosed} / s/d`, 'PWC (independiente)', 'Tareas cerradas / con retraso', 'green')}
     </div>
@@ -1022,7 +1051,7 @@ document.querySelector('#followup').addEventListener('input', (event) => {
   if (!event.target.matches('[data-goti-notes]')) return;
   const box = event.target.closest('.goti-notes-box');
   const key = box.dataset.notesKey;
-  const slide = Number(event.target.dataset.gotiNotes);
+  const slide = event.target.dataset.gotiNotes;
   const changed = event.target.value !== gotiSavedNote(key, slide);
   if (changed) gotiNoteDrafts.set(`${key}|${slide}`, event.target.value); else gotiNoteDrafts.delete(`${key}|${slide}`);
   box.querySelector('[data-goti-save]').disabled = !changed;
@@ -1032,7 +1061,7 @@ document.querySelector('#followup').addEventListener('input', (event) => {
 document.querySelector('#followup').addEventListener('click', (event) => {
   const button = event.target.closest('[data-goti-save]');
   if (!button) return;
-  const slide = Number(button.dataset.gotiSave);
+  const slide = button.dataset.gotiSave;
   const box = button.closest('.goti-notes-box');
   const key = box.dataset.notesKey;
   try { gotiSaveNote(key, slide, box.querySelector('[data-goti-notes]').value); }

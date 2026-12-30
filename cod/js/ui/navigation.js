@@ -27,7 +27,10 @@ document.querySelectorAll('.menu-button').forEach((button) => button.addEventLis
     document.querySelectorAll('#applicationFilters input').forEach((input) => { input.value = ''; });
     document.querySelector('#filterCountry').value = '';
     clearApplicationResults();
-    if (isScopedUser()) internalTablesReady = internalTablesReady.then(() => searchApplications()).catch((error) => showToast(storageErrorMessage(error)));
+    internalTablesReady = internalTablesReady.then(() => {
+      renderInternalAuditDetail();
+      if (isScopedUser()) searchApplications();
+    }).catch((error) => showToast(storageErrorMessage(error)));
   }
 }));
 document.querySelectorAll('[data-message]').forEach((button) => button.addEventListener('click', () => showToast(button.dataset.message)));

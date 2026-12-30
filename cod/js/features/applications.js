@@ -203,7 +203,8 @@ function renderComplianceSummary(applicationRows) {
   const cards = [
     summaryCard({ title: scoped ? 'Mis aplicaciones' : 'Aplicaciones', count: applicationRows.length, unit: 'aplicaciones', description: scoped ? 'Aplicaciones activas que tienes a cargo.' : 'Aplicaciones que cumplen la búsqueda.', historyType: 'Datos de APM', reportId: 'applicationsReportPanel' }),
     ...cargoCards,
-    ...COMPLIANCE_REPORTS.map((report) => summaryCard({ ...report, count: report.count(applicationRows) }))
+    ...COMPLIANCE_REPORTS.map((report) => summaryCard({ ...report, count: report.count(applicationRows) })),
+    ...(scoped ? [summaryCard({ title: 'Auditoría interna', count: internalAuditRows(currentUser.name).tasks.filter((row) => !normalizeHeader(row.Estado).startsWith('complet')).length, unit: 'tareas', tone: 'warn', historyType: 'Auditoria Interna', reportId: 'internalAuditPanel', description: 'Tareas sin completar donde aparece tu nombre.' })] : [])
   ];
   document.querySelector('#complianceSummaryIntro').textContent = scoped
     ? `Estado de los análisis de ${applicationRows.length === 1 ? 'tu aplicación' : `tus ${applicationRows.length} aplicaciones`}. El cero significa que no tienes pendientes.`
@@ -471,7 +472,7 @@ function searchApplications() {
     return column && normalizeHeader(row[column]).includes(value);
   }) && matchesCountryFilter(row[findApplicationField(row, 'country')], selectedCountry))
     .map((row) => (isScopedUser() ? { 'Mi cargo': userCargosForRow(row).join(' y '), ...row } : row));
-  renderApplicationResults(results, highlightedColumns, selectedCountry ? 'Sin registros para la selección.' : null);
+  renderApplicationResults(results, highlightedColumns, selectedCountry ? 'Sin registros para la selección.' : isScopedUser() ? 'No figuras como System Manager ni Digital Enabler en ninguna aplicación activa.' : null);
   if (results.length) {
     renderHePlanificadoMatches(results);
     renderHeConPlanMatches(results);
@@ -506,6 +507,87 @@ document.querySelector('#clearApplicationFilters').addEventListener('click', asy
     searchApplications();
   }
 });
+// Auditoría interna: detalle completo del Excel. System DU-DE ve solo las filas donde aparece su nombre.
+const INTERNAL_AUDIT_PEOPLE = [
+  { header: 'Responsable / System Manager', cargo: 'System Manager' },
+  { header: 'Digital Enabler', cargo: 'Digital Enabler' },
+  { header: 'Data Owner', cargo: 'Data Owner' }
+];
+// ICT trabaja solo; ICT/BSN es una tarea compartida con apoyo.
+const INTERNAL_AUDIT_ASSIGNMENTS = { ict: 'Independiente', 'ict/bsn': 'Compartida con apoyo' };
+const INTERNAL_AUDIT_LABELS = { 'Código Auditoría': 'Auditoría', 'Asignación': 'ICT/BSN', 'Due Date': 'Vencimiento' };
+const INTERNAL_AUDIT_FIRST_COLUMNS = ['País', 'Código Auditoría', 'Plan', 'Code APM', 'Nombre APM', 'Asignación', 'Estado', 'Due Date'];
+function internalAuditCargos(row, name) {
+  const person = normalizeHeader(name);
+  return person ? INTERNAL_AUDIT_PEOPLE.filter(({ header }) => normalizeHeader(row[header]) === person).map(({ cargo }) => cargo) : [];
+}
+function internalAuditPlanKey(row) { return [row['País'], row['Código Auditoría'], row.Plan].join('|'); }
+// Tareas de una persona y los planes a los que pertenecen. Sin persona, devuelve todo.
+function internalAuditRows(name) {
+  const rows = internalTables.get('DATOS_AUDITORIA_INTERNA') || [];
+  const byType = (type) => rows.filter((row) => row.Tipo === type);
+  if (name === null) return { tasks: byType('Tarea'), plans: byType('Plan'), recommendations: byType('Recomendación') };
+  const tasks = byType('Tarea').filter((row) => internalAuditCargos(row, name).length);
+  const keys = new Set(tasks.map(internalAuditPlanKey));
+  return { tasks, plans: byType('Plan').filter((row) => keys.has(internalAuditPlanKey(row))), recommendations: [] };
+}
+function internalAuditTable(rows, name = null) {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const all = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((column) => column !== 'Tipo');
+  const columns = [...INTERNAL_AUDIT_FIRST_COLUMNS.filter((column) => all.includes(column)), ...all.filter((column) => !INTERNAL_AUDIT_FIRST_COLUMNS.includes(column))];
+  const cell = (row, column) => {
+    const text = escapeHtml(formatReportValue(row[column]));
+    if (column === 'Asignación') {
+      const note = INTERNAL_AUDIT_ASSIGNMENTS[normalizeHeader(row[column])];
+      return `${text}${note ? `<small>${note}</small>` : ''}`;
+    }
+    const state = normalizeHeader(row.Estado);
+    if (column === 'Estado' && state) return `<span class="tag ${state.startsWith('complet') ? 'green' : 'amber'}">${text}</span>`;
+    if (column === 'Due Date' && row[column] && !state.startsWith('complet') && String(row[column]) < today) return `${text}<small class="late">Vencida</small>`;
+    return text;
+  };
+  const head = [name ? '<th>Cargo</th>' : '', ...columns.map((column) => `<th>${escapeHtml(INTERNAL_AUDIT_LABELS[column] || column)}</th>`)].join('');
+  const body = rows.map((row) => `<tr>${name ? `<td>${escapeHtml(internalAuditCargos(row, name).join(' y '))}</td>` : ''}${columns.map((column) => `<td>${cell(row, column)}</td>`).join('')}</tr>`).join('');
+  return `<table class="audit-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+function renderInternalAuditDetail() {
+  const scoped = isScopedUser();
+  const select = document.querySelector('#internalAuditPerson');
+  const everything = internalAuditRows(null);
+  document.querySelector('#internalAuditFilter').hidden = scoped || !everything.tasks.length;
+  if (!scoped) {
+    const people = new Map();
+    everything.tasks.forEach((row) => INTERNAL_AUDIT_PEOPLE.forEach(({ header }) => {
+      const name = String(row[header] ?? '').trim().replace(/\s+/g, ' ');
+      if (name && !people.has(normalizeHeader(name))) people.set(normalizeHeader(name), name);
+    }));
+    const selected = people.has(select.value) ? select.value : '';
+    select.innerHTML = '<option value="">Todas las personas</option>' + [...people].sort(([a], [b]) => a.localeCompare(b, 'es')).map(([key, name]) => `<option value="${escapeHtml(key)}">${escapeHtml(name)}</option>`).join('');
+    select.value = selected;
+  } else select.innerHTML = '';
+  const name = scoped ? String(currentUser.name || '-') : select.value || null;
+  const { tasks, plans, recommendations } = internalAuditRows(name);
+  const count = (test) => tasks.filter(test).length;
+  const assigned = (value) => count((row) => normalizeHeader(row['Asignación']) === value);
+  const done = count((row) => normalizeHeader(row.Estado).startsWith('complet'));
+  const approval = count((row) => normalizeHeader(row.Estado).includes('aprobacion'));
+  document.querySelector('#internalAuditSummary').textContent = tasks.length
+    ? `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'}: ${done} completadas, ${approval} en aprobación del auditor y ${tasks.length - done - approval} en curso · ${assigned('ict')} de ICT (independientes), ${assigned('ict/bsn')} de ICT/BSN (compartidas con apoyo) y ${assigned('bsn')} de BSN`
+    : '';
+  const status = document.querySelector('#internalAuditEmpty');
+  status.hidden = tasks.length > 0;
+  status.textContent = !everything.tasks.length ? 'Todavía no se ha cargado el Excel de auditoría interna.' : 'No tienes tareas de auditoría interna asignadas a tu nombre.';
+  const show = (id, rows, html) => {
+    document.querySelector(`#${id}Title`).hidden = !rows.length;
+    document.querySelector(`#${id}Table`).hidden = !rows.length;
+    document.querySelector(`#${id}Table`).innerHTML = rows.length ? html : '';
+  };
+  show('internalAuditTasks', tasks, internalAuditTable(tasks, name));
+  show('internalAuditPlans', plans, internalAuditTable(plans));
+  show('internalAuditRecommendations', recommendations, internalAuditTable(recommendations));
+  document.querySelector('#internalAuditPanel').hidden = false;
+}
+document.querySelector('#internalAuditPerson').addEventListener('change', renderInternalAuditDetail);
 document.querySelectorAll('#applicationFilters input, #filterCountry').forEach((field) => field.addEventListener('keydown', async (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();

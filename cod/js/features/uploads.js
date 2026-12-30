@@ -288,9 +288,9 @@ async function loadApmExcel(file) {
     showToast(error?.name === 'QuotaExceededError' ? storageErrorMessage(error) : 'No se pudo cargar el archivo Excel');
   }
 }
-// Auditoría interna: el Excel trae dos hojas de datos (planes y detalle por APM); las demás son resúmenes y apuntes.
+// Auditoría interna: el Excel trae dos hojas de datos (planes y detalle por APM) y una de recomendaciones; las demás son resúmenes y apuntes.
 // Se guardan juntas y la columna Tipo indica si la fila es un Plan o una Tarea.
-const INTERNAL_AUDIT_COUNTRIES = { ar: 'Argentina', cl: 'Chile', co: 'Colombia' };
+const INTERNAL_AUDIT_COUNTRIES = { ar: 'Argentina', cl: 'Chile', co: 'Colombia', pe: 'Perú', br: 'Brasil', pa: 'Panamá', gt: 'Guatemala', cr: 'Costa Rica', mx: 'México', es: 'España', it: 'Italia' };
 const INTERNAL_AUDIT_COLUMNS = { pais: 'País', 'codigo auditoria': 'Código Auditoría', 'n° plan': 'Plan', plan: 'Plan', 'code apm': 'Code APM', 'nombre apm': 'Nombre APM', 'ict/bsn': 'Asignación', estado: 'Estado', 'due date': 'Due Date' };
 async function loadInternalAuditExcel(file) {
   try {
@@ -299,8 +299,9 @@ async function loadInternalAuditExcel(file) {
       const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: null, raw: true });
       const headers = (rows[0] || []).map((header) => String(header ?? '').replace(/\s+/g, ' ').trim());
       const keys = headers.map(normalizeHeader);
-      if (!['pais', 'ict/bsn', 'due date', 'estado'].every((key) => keys.includes(key))) return [];
-      const type = keys.includes('code apm') ? 'Tarea' : 'Plan';
+      const isRecommendation = ['pais', 'descripcion', 'n° rec'].every((key) => keys.includes(key));
+      if (!isRecommendation && !['pais', 'ict/bsn', 'due date', 'estado'].every((key) => keys.includes(key))) return [];
+      const type = isRecommendation ? 'Recomendación' : keys.includes('code apm') ? 'Tarea' : 'Plan';
       return rows.slice(1).filter((row) => row[keys.indexOf('pais')]).map((row) => headers.reduce((record, header, index) => {
         if (!header) return record;
         const field = INTERNAL_AUDIT_COLUMNS[keys[index]] || header;
@@ -320,6 +321,8 @@ async function loadInternalAuditExcel(file) {
       replaceTableContents(DATOS_AUDITORIA_INTERNA, previousRows, false);
       throw error;
     }
+    // Crea las cuentas de quienes aparecen en la auditoría y todavía no tienen usuario.
+    lastNominaAccountsCreated = syncUsersFromNomina();
     addLoadHistory('Auditoria Interna', file.name, loadedRows.length);
     showToast(`Auditoria Interna cargado correctamente (${loadedRows.length} registros)`);
   } catch (error) {
@@ -501,7 +504,7 @@ async function handleUploadFile(file) {
   const loaded = Historico_cargas.length > historyBefore;
   const sourceStatus = type.statusId ? document.querySelector(`#${type.statusId}`) : null;
   if (loaded) {
-    const accounts = lastNominaAccountsCreated ? ` Se crearon ${lastNominaAccountsCreated} cuenta(s) nuevas de System Manager / Digital Enabler (clave temporal: ${DEFAULT_USER_PASSWORD}).` : '';
+    const accounts = lastNominaAccountsCreated ? ` Se crearon ${lastNominaAccountsCreated} cuenta(s) nuevas con perfil System DU-DE (clave temporal: ${DEFAULT_USER_PASSWORD}).` : '';
     showUploadResult('success', `✔ ${type.label} actualizado: ${internalTables.get(type.table).length.toLocaleString('es-CL')} registro(s) cargados desde "${file.name}".${autoDetected}${accounts}${type.statusId ? ' Revisa el detalle más abajo.' : ''}`);
   } else {
     const detail = sourceStatus?.classList.contains('error') ? sourceStatus.textContent : 'Revisa que sea el Excel correcto para este tipo de información.';

@@ -66,9 +66,8 @@ const NOMINA_FIELDS = [
 function nominaPeople() {
   const rows = internalTables.get('DATO_APM') || [];
   const people = new Map();
-  if (!rows.length) return people;
-  const columns = NOMINA_FIELDS.map((field) => ({ ...field, column: findExactField(rows[0], field.header) })).filter((field) => field.column);
-  const countryColumn = findExactField(rows[0], 'Country');
+  const columns = rows.length ? NOMINA_FIELDS.map((field) => ({ ...field, column: findExactField(rows[0], field.header) })).filter((field) => field.column) : [];
+  const countryColumn = rows.length ? findExactField(rows[0], 'Country') : null;
   rows.forEach((row) => {
     const active = !isExcludedApplication(row);
     columns.forEach(({ column, cargo }) => {
@@ -82,6 +81,16 @@ function nominaPeople() {
       person.cargos[cargo] += 1;
       const country = countryColumn ? String(row[countryColumn] ?? '').trim() : '';
       if (country && !country.includes(',')) person.countries.set(country, (person.countries.get(country) || 0) + 1);
+    });
+  });
+  // Personas del Excel de auditoría interna, incluidos los Data Owner, con su cantidad de tareas.
+  if (!(internalTables.get('DATOS_AUDITORIA_INTERNA') || []).length) return people;
+  internalAuditRows(null).tasks.forEach((row) => {
+    const names = new Map(INTERNAL_AUDIT_PEOPLE.map(({ header }) => String(row[header] ?? '').trim().replace(/\s+/g, ' ')).filter(Boolean).map((name) => [normalizeHeader(name), name]));
+    names.forEach((name, key) => {
+      if (!people.has(key)) people.set(key, { name, cargos: {}, countries: new Map([[row['País'], 1]]) });
+      const { cargos } = people.get(key);
+      cargos['Auditoría interna'] = (cargos['Auditoría interna'] || 0) + 1;
     });
   });
   return people;
@@ -245,7 +254,7 @@ function updateNominaHint() {
   hint.hidden = false;
   if (person) {
     hint.className = 'load-status success user-nomina-hint';
-    hint.textContent = `✔ Encontrado en las nóminas: ${cargoSummary(person)} APM.`;
+    hint.textContent = `✔ Encontrado en las nóminas: ${cargoSummary(person)}.`;
   } else if (existing && normalizeHeader(existing.name) === normalizeHeader(fullName)) {
     hint.className = 'load-status user-nomina-hint';
     hint.textContent = 'Cuenta de acceso: no requiere estar en las nóminas.';
@@ -288,7 +297,7 @@ document.querySelector('#userEditForm').addEventListener('submit', (event) => {
       return;
     }
     if (!people.has(normalizeHeader(fullName))) {
-      error.textContent = `"${fullName}" no existe en las nóminas cargadas (System Manager o Digital Enabler). Revisa que el nombre completo coincida.`;
+      error.textContent = `"${fullName}" no existe en las nóminas cargadas (System Manager, Digital Enabler o auditoría interna). Revisa que el nombre completo coincida.`;
       error.hidden = false;
       return;
     }
